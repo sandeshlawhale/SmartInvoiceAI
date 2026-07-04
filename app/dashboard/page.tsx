@@ -74,7 +74,6 @@ export default function DashboardPage() {
       <DashboardLayout>
         <div className="space-y-6">
           <div className="space-y-2">
-            <Skeleton className="h-8 w-48" />
             <Skeleton className="h-4 w-64" />
           </div>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -107,7 +106,6 @@ export default function DashboardPage() {
     <DashboardLayout>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold">Dashboard</h1>
           <p className="text-muted-foreground">Overview of your invoice management</p>
         </div>
 

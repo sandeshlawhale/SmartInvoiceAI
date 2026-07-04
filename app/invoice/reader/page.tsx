@@ -171,7 +171,6 @@ export default function InvoiceReaderPage() {
         </div>
 
         <div>
-          <h1 className="text-3xl font-bold">Invoice Reader</h1>
           <p className="text-muted-foreground">Upload and extract invoice data using OCR + AI</p>
         </div>
 

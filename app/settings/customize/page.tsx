@@ -314,8 +314,7 @@ export default function CustomizeInvoicePage() {
         {/* Header Section */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b pb-4">
           <div>
-            <h1 className="text-3xl font-extrabold tracking-tight">Customize Invoice</h1>
-            <p className="text-muted-foreground mt-1">
+            <p className="text-muted-foreground">
               Configure logo, colors, layouts, and field visibility for your invoices.
             </p>
           </div>

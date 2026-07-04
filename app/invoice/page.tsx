@@ -246,7 +246,6 @@ export default function InvoiceTrackerPage() {
         <div className="space-y-6">
           <div className="flex items-center justify-between">
             <div className="space-y-2">
-              <Skeleton className="h-8 w-48" />
               <Skeleton className="h-4 w-64" />
             </div>
           </div>
@@ -285,7 +284,6 @@ export default function InvoiceTrackerPage() {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold">Invoice Tracker</h1>
             <p className="text-muted-foreground">View and manage all your invoices</p>
           </div>
         </div>
