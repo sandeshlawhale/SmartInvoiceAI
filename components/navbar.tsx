@@ -4,8 +4,9 @@ import React from "react";
 import { useTheme } from "next-themes";
 import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Moon, Sun } from "lucide-react";
+import { Moon, Sun, Check } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { useSaveStatusStore } from "@/store/useSaveStatusStore";
 
 export function Navbar() {
   const { setTheme, theme } = useTheme();
@@ -25,6 +26,7 @@ export function Navbar() {
   };
 
   const title = getPageTitle(pathname || "");
+  const { saveStatus } = useSaveStatusStore();
 
   return (
     <Card className="flex h-16 items-center justify-between px-6 shrink-0">
@@ -33,6 +35,23 @@ export function Navbar() {
           <h1 className="text-xl font-bold tracking-tight text-foreground animate-in fade-in slide-in-from-left-3 duration-200">
             {title}
           </h1>
+        )}
+        {pathname === "/settings/customize" && (
+          <div className="flex items-center gap-2 px-2 py-1 rounded-md bg-muted/40 border border-border/40 animate-in fade-in duration-200">
+            {saveStatus === "saving" && (
+              <span className="text-xs text-muted-foreground animate-pulse">
+                Saving changes...
+              </span>
+            )}
+            {saveStatus === "saved" && (
+              <span className="text-xs text-emerald-600 flex items-center gap-1">
+                <Check className="h-3 w-3" /> All changes saved
+              </span>
+            )}
+            {saveStatus === "error" && (
+              <span className="text-xs text-destructive">Error saving changes</span>
+            )}
+          </div>
         )}
       </div>
       <div className="flex items-center gap-4">

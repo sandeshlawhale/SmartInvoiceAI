@@ -1,7 +1,7 @@
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate, cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Download, Printer } from "lucide-react";
 import { useReactToPrint } from "react-to-print";
@@ -85,6 +85,8 @@ interface InvoicePreviewProps {
   discountType?: "flat" | "percentage";
   discountValue?: number;
   customization?: InvoiceCustomizationData;
+  showActions?: boolean;
+  className?: string;
 }
 
 const getInitials = (name: string) => {
@@ -113,6 +115,8 @@ export function InvoicePreview({
   discountType,
   discountValue = 0,
   customization,
+  showActions = true,
+  className,
 }: InvoicePreviewProps) {
   const invoiceRef = useRef<HTMLDivElement>(null);
 
@@ -244,7 +248,7 @@ export function InvoicePreview({
               </h2>
             )}
             {c.showTagline && c.tagline && (
-              <p className="text-[8px] text-gray-500 italic mt-0.5">{c.tagline}</p>
+              <p className="text-[10px] text-gray-500 italic mt-0.5">{c.tagline}</p>
             )}
           </div>
           {titleNode}
@@ -266,7 +270,7 @@ export function InvoicePreview({
                   </h2>
                 )}
                 {c.showTagline && c.tagline && (
-                  <p className="text-[8px] text-gray-500 italic mt-0.5">{c.tagline}</p>
+                  <p className="text-[10px] text-gray-500 italic mt-0.5">{c.tagline}</p>
                 )}
               </div>
             </div>
@@ -287,7 +291,7 @@ export function InvoicePreview({
                 {c.businessName}
               </h2>
               {c.showTagline && c.tagline && (
-                <p className="text-[8px] text-gray-500 italic mt-0.5">{c.tagline}</p>
+                <p className="text-[10px] text-gray-500 italic mt-0.5">{c.tagline}</p>
               )}
             </div>
           )}
@@ -354,7 +358,7 @@ export function InvoicePreview({
     }
 
     return (
-      <div className="border-t pt-1.5 mt-auto w-full flex flex-col gap-1">
+      <div className="pt-1.5 mt-auto w-full flex flex-col gap-1">
         <div className="h-[2px] w-full" style={{ backgroundColor: c.primaryColor }} />
         {footerContent}
         {poweredByNode}
@@ -370,6 +374,231 @@ export function InvoicePreview({
     (seller?.phone && c.showPhone) ||
     (seller?.email && c.showEmail) ||
     (c.website && c.showWebsite);
+
+  if (!showActions) {
+    return (
+      <div
+        ref={invoiceRef}
+        className={cn(
+          "bg-white text-black p-4 shadow-md flex flex-col h-full aspect-[148/210] space-y-2 text-[10px] select-none",
+          className
+        )}
+        style={{
+          boxSizing: "border-box",
+        }}
+      >
+        {/* Header Section */}
+        {renderHeader()}
+
+        {/* Customer & Seller Details */}
+        <div className="grid grid-cols-2 gap-4 pt-1">
+          {/* Left: Customer (Bill To) */}
+          <div className="text-left space-y-0.5">
+            <h3 className="text-[8px] font-extrabold uppercase tracking-wider text-gray-400">
+              Bill To
+            </h3>
+            {buyer?.name && (
+              <p className="font-bold text-[10px] capitalize text-gray-900">
+                {buyer.name}
+              </p>
+            )}
+            {buyer?.address && (
+              <p className="text-gray-700 leading-tight">{buyer.address}</p>
+            )}
+            {(buyer?.city || buyer?.state || buyer?.pincode) && (
+              <p className="text-gray-700 leading-tight">
+                {[
+                  buyer.city,
+                  buyer.state
+                    ? buyer.city
+                      ? `, ${buyer.state}`
+                      : buyer.state
+                    : "",
+                  buyer.pincode ? ` - ${buyer.pincode}` : "",
+                ]
+                  .filter(Boolean)
+                  .join("")}
+              </p>
+            )}
+            {buyer?.gstin && (
+              <p className="text-gray-600 font-medium">GSTIN: {buyer.gstin}</p>
+            )}
+            {buyer?.phone && <p className="text-gray-600">Ph: {buyer.phone}</p>}
+            {buyer?.email && <p className="text-gray-600">{buyer.email}</p>}
+          </div>
+
+          {/* Right: Seller (From) */}
+          <div className="text-right space-y-0.5">
+            {hasSellerDetails && (
+              <>
+                <h3 className="text-[8px] font-extrabold uppercase tracking-wider text-gray-400">
+                  From
+                </h3>
+                {c.showBusinessName && seller?.businessName && (
+                  <p className="font-bold text-[10px] capitalize text-gray-900">
+                    {seller.businessName}
+                  </p>
+                )}
+                {c.showAddress && seller?.address && (
+                  <p className="text-gray-700 leading-tight">{seller.address}</p>
+                )}
+                {c.showAddress && (seller?.city || seller?.state || seller?.pincode) && (
+                  <p className="text-gray-700 leading-tight">
+                    {[
+                      seller.city,
+                      seller.state
+                        ? seller.city
+                          ? `, ${seller.state}`
+                          : seller.state
+                        : "",
+                      seller.pincode ? ` - ${seller.pincode}` : "",
+                    ]
+                      .filter(Boolean)
+                      .join("")}
+                  </p>
+                )}
+                {seller?.gstin && (
+                  <p className="text-gray-600 font-medium">
+                    GSTIN: {seller.gstin}
+                  </p>
+                )}
+                {c.showPhone && seller?.phone && (
+                  <p className="text-gray-600">Ph: {seller.phone}</p>
+                )}
+                {c.showEmail && seller?.email && (
+                  <p className="text-gray-600">{seller.email}</p>
+                )}
+                {c.showWebsite && c.website && (
+                  <p className="text-gray-600">{c.website}</p>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Items Table - Takes available space */}
+        <div className="flex-grow pt-1">
+          <table className="w-full border-collapse">
+            <thead>
+              <tr
+                className="text-left font-bold text-[9px] uppercase tracking-wider"
+                style={{ backgroundColor: c.primaryColor, color: "#ffffff" }}
+              >
+                <th className="py-1 px-2 rounded-l">Description</th>
+                <th className="text-center py-1 w-10">Qty</th>
+                <th className="text-right py-1 w-20">Price</th>
+                <th className="text-right py-1 w-12">GST</th>
+                <th className="text-right py-1 w-20 pr-2 rounded-r">Total</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {items.map((item, index) => (
+                <tr key={index}>
+                  <td className="py-1 px-2">
+                    <p className="font-semibold text-gray-900 text-[10px]">
+                      {item.name}
+                    </p>
+                    {item.description && (
+                      <p className="text-[8px] text-gray-500 whitespace-pre-line mt-0.5">
+                        {item.description}
+                      </p>
+                    )}
+                    {item.hsnCode && (
+                      <p className="text-[8px] text-gray-400 mt-0.5">
+                        HSN: {item.hsnCode}
+                      </p>
+                    )}
+                  </td>
+                  <td className="text-center py-1 align-top text-gray-800 text-[10px]">
+                    {item.quantity}
+                  </td>
+                  <td className="text-right py-1 align-top text-gray-800 text-[10px]">
+                    {formatCurrency(item.price)}
+                  </td>
+                  <td className="text-right py-1 align-top text-gray-800 text-[10px]">
+                    {item.gst}%
+                  </td>
+                  <td className="text-right py-1 pr-2 align-top font-semibold text-gray-900 text-[10px]">
+                    {formatCurrency(item.total)}
+                  </td>
+                </tr>
+              ))}
+
+              {/* Discount line item */}
+              {discountAmount > 0 && (
+                <tr className="bg-red-50/30">
+                  <td className="py-1 px-2">
+                    <p className="font-semibold text-red-600 text-[10px]">
+                      Discount: {discountName || "Discount"}
+                    </p>
+                    {discountDescription && (
+                      <p className="text-[8px] text-red-500/80 whitespace-pre-line mt-0.5">
+                        {discountDescription}
+                      </p>
+                    )}
+                  </td>
+                  <td className="text-center py-1 align-top text-[10px] text-red-600">
+                    -
+                  </td>
+                  <td className="text-right py-1 align-top text-[10px] text-red-600">
+                    {discountType === "percentage" ? `${discountValue}%` : "Flat"}
+                  </td>
+                  <td className="text-right py-1 align-top text-[10px] text-red-600">
+                    -
+                  </td>
+                  <td className="text-right py-1 pr-2 align-top font-semibold text-[10px] text-red-600">
+                    -{formatCurrency(discountAmount)}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Bottom Section: Custom Field & Totals */}
+        <div className="flex justify-between items-start border-t pt-1.5 mt-1">
+          {/* Left: Custom Field */}
+          <div className="w-1/2 pr-6">
+            {customField && (
+              <div className="bg-gray-50/80 p-1.5 rounded border border-gray-100">
+                <h4 className="font-bold text-[8px] uppercase tracking-wider text-gray-500 mb-0.5">
+                  Additional Details
+                </h4>
+                <p className="whitespace-pre-wrap text-[8px] text-gray-700 leading-tight">
+                  {customField}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Right: Totals */}
+          <div className="w-2/5 text-[9px] space-y-0.5">
+            <div className="flex justify-between text-gray-500">
+              <span>Subtotal</span>
+              <span>{formatCurrency(subtotal)}</span>
+            </div>
+            <div className="flex justify-between text-gray-500">
+              <span>GST Total</span>
+              <span>{formatCurrency(totalGst)}</span>
+            </div>
+            {discountAmount > 0 && (
+              <div className="flex justify-between text-red-600">
+                <span>Discount</span>
+                <span>-{formatCurrency(discountAmount)}</span>
+              </div>
+            )}
+            <div className="border-t border-gray-300 pt-0.5 flex justify-between font-bold text-[10px] text-gray-900">
+              <span>Grand Total</span>
+              <span>{formatCurrency(grandTotal)}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer Section */}
+        {renderFooter()}
+      </div>
+    );
+  }
 
   return (
     <Card className="w-full h-fit flex flex-col">

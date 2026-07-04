@@ -4,6 +4,8 @@ import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import Customer from "@/models/Customer";
 
+export const dynamic = "force-dynamic";
+
 import { formatPhoneNumber } from "@/lib/utils";
 
 export async function GET(request: NextRequest) {
