@@ -5,6 +5,9 @@ export interface Customer {
   email?: string;
   phone?: string;
   address?: string;
+  city?: string;
+  state?: string;
+  pincode?: string;
   gstin?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -30,6 +33,7 @@ export interface InvoiceItem {
   gst: number;
   total: number;
   hsnCode?: string;
+  description?: string;
 }
 
 export interface Invoice {
@@ -41,10 +45,16 @@ export interface Invoice {
   customerEmail?: string;
   customerPhone?: string;
   customerAddress?: string;
+  customerCity?: string;
+  customerState?: string;
+  customerPincode?: string;
   customerGstin?: string;
   sellerDetails?: {
     businessName: string;
     address?: string;
+    city?: string;
+    state?: string;
+    pincode?: string;
     gstin?: string;
     phone?: string;
     email?: string;
@@ -58,6 +68,10 @@ export interface Invoice {
   status: "draft" | "sent" | "paid" | "overdue" | "cancelled";
   notes?: string;
   customField?: string;
+  discountName?: string;
+  discountDescription?: string;
+  discountType?: "flat" | "percentage";
+  discountValue?: number;
   createdAt?: string;
   updatedAt?: string;
 }

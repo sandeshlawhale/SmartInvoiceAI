@@ -20,3 +20,25 @@ export function formatDate(date: Date | string): string {
   }).format(new Date(date))
 }
 
+export function formatPhoneNumber(phone?: string): string {
+  if (!phone) return "";
+  const trimmed = phone.trim();
+  if (!trimmed) return "";
+  
+  // Remove spaces, hyphens, parentheses to clean it up for format checks
+  const cleanPhone = trimmed.replace(/[\s\-\(\)]/g, "");
+  
+  // If it already starts with +91, keep the original trimmed format
+  if (trimmed.startsWith("+91")) {
+    return trimmed;
+  }
+  
+  // If it starts with 91 followed by 10 digits
+  if (cleanPhone.startsWith("91") && cleanPhone.length === 12) {
+    return "+" + cleanPhone;
+  }
+  
+  // Otherwise, prefix +91
+  return `+91${trimmed}`;
+}
+

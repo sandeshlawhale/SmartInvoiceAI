@@ -4,6 +4,8 @@ import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import Customer from "@/models/Customer";
 
+import { formatPhoneNumber } from "@/lib/utils";
+
 export async function GET(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
@@ -31,7 +33,6 @@ export async function GET(request: NextRequest) {
     });
 
     return NextResponse.json(customers, { status: 200 });
-    return NextResponse.json(customers, { status: 200 });
   } catch (error: unknown) {
     console.error("Get customers error:", error);
     const errorMessage = error instanceof Error ? error.message : "Internal server error";
@@ -51,7 +52,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { name, email, phone, address, gstin } = body;
+    const { name, email, phone, address, city, state, pincode, gstin } = body;
 
     if (!name) {
       return NextResponse.json(
@@ -66,12 +67,14 @@ export async function POST(request: NextRequest) {
       userId: session.user.id,
       name,
       email,
-      phone,
+      phone: formatPhoneNumber(phone),
       address,
+      city,
+      state,
+      pincode,
       gstin,
     });
 
-    return NextResponse.json(customer, { status: 201 });
     return NextResponse.json(customer, { status: 201 });
   } catch (error: unknown) {
     console.error("Create customer error:", error);

@@ -38,6 +38,8 @@ export async function GET(request: NextRequest) {
   }
 }
 
+import { formatPhoneNumber } from "@/lib/utils";
+
 export async function POST(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
@@ -89,7 +91,7 @@ export async function POST(request: NextRequest) {
       state,
       pincode,
       gstin,
-      phone,
+      phone: formatPhoneNumber(phone),
       email,
       logo,
       bankName,

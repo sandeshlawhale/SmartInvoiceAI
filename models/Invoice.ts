@@ -8,6 +8,7 @@ export interface IInvoiceItem {
   gst: number;
   total: number;
   hsnCode?: string;
+  description?: string;
 }
 
 export interface IInvoice extends Document {
@@ -18,10 +19,16 @@ export interface IInvoice extends Document {
   customerEmail?: string;
   customerPhone?: string;
   customerAddress?: string;
+  customerCity?: string;
+  customerState?: string;
+  customerPincode?: string;
   customerGstin?: string;
   sellerDetails?: {
     businessName: string;
     address?: string;
+    city?: string;
+    state?: string;
+    pincode?: string;
     gstin?: string;
     phone?: string;
     email?: string;
@@ -35,6 +42,10 @@ export interface IInvoice extends Document {
   status: "draft" | "sent" | "paid" | "overdue" | "cancelled";
   notes?: string;
   customField?: string;
+  discountName?: string;
+  discountDescription?: string;
+  discountType?: "flat" | "percentage";
+  discountValue?: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -73,6 +84,9 @@ const InvoiceItemSchema: Schema = new Schema(
     hsnCode: {
       type: String,
     },
+    description: {
+      type: String,
+    },
   },
   { _id: false }
 );
@@ -106,9 +120,21 @@ const InvoiceSchema: Schema = new Schema(
     customerAddress: {
       type: String,
     },
+    customerCity: {
+      type: String,
+    },
+    customerState: {
+      type: String,
+    },
+    customerPincode: {
+      type: String,
+    },
     sellerDetails: {
       businessName: String,
       address: String,
+      city: String,
+      state: String,
+      pincode: String,
       gstin: String,
       phone: String,
       email: String,
@@ -153,6 +179,20 @@ const InvoiceSchema: Schema = new Schema(
     },
     customField: {
       type: String,
+    },
+    discountName: {
+      type: String,
+    },
+    discountDescription: {
+      type: String,
+    },
+    discountType: {
+      type: String,
+      enum: ["flat", "percentage"],
+    },
+    discountValue: {
+      type: Number,
+      min: 0,
     },
   },
   {

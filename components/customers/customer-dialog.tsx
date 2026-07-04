@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Customer } from "@/types";
+import { formatPhoneNumber } from "@/lib/utils";
 
 interface CustomerDialogProps {
     onSuccess?: (customer: Customer) => void;
@@ -35,6 +36,9 @@ export function CustomerDialog({ onSuccess, initialName }: CustomerDialogProps) 
         email: "",
         phone: "",
         address: "",
+        city: "",
+        state: "",
+        pincode: "",
         gstin: "",
     });
 
@@ -45,6 +49,9 @@ export function CustomerDialog({ onSuccess, initialName }: CustomerDialogProps) 
                 email: editingCustomer.email || "",
                 phone: editingCustomer.phone || "",
                 address: editingCustomer.address || "",
+                city: editingCustomer.city || "",
+                state: editingCustomer.state || "",
+                pincode: editingCustomer.pincode || "",
                 gstin: editingCustomer.gstin || "",
             });
         } else {
@@ -53,6 +60,9 @@ export function CustomerDialog({ onSuccess, initialName }: CustomerDialogProps) 
                 email: "",
                 phone: "",
                 address: "",
+                city: "",
+                state: "",
+                pincode: "",
                 gstin: "",
             });
         }
@@ -77,10 +87,15 @@ export function CustomerDialog({ onSuccess, initialName }: CustomerDialogProps) 
                 : "/api/customers";
             const method = editingCustomer ? "PUT" : "POST";
 
+            const dataToSave = {
+                ...formData,
+                phone: formatPhoneNumber(formData.phone),
+            };
+
             const response = await fetch(url, {
                 method,
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(formData),
+                body: JSON.stringify(dataToSave),
             });
 
             if (response.ok) {
@@ -146,6 +161,7 @@ export function CustomerDialog({ onSuccess, initialName }: CustomerDialogProps) 
                                 <Input
                                     value={formData.phone}
                                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                                    placeholder="Enter 10-digit number"
                                 />
                             </div>
                         </div>
@@ -155,6 +171,29 @@ export function CustomerDialog({ onSuccess, initialName }: CustomerDialogProps) 
                                 value={formData.address}
                                 onChange={(e) => setFormData({ ...formData, address: e.target.value })}
                             />
+                        </div>
+                        <div className="grid grid-cols-3 gap-4">
+                            <div className="space-y-2">
+                                <Label>City</Label>
+                                <Input
+                                    value={formData.city}
+                                    onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label>State</Label>
+                                <Input
+                                    value={formData.state}
+                                    onChange={(e) => setFormData({ ...formData, state: e.target.value })}
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label>Pincode</Label>
+                                <Input
+                                    value={formData.pincode}
+                                    onChange={(e) => setFormData({ ...formData, pincode: e.target.value })}
+                                />
+                            </div>
                         </div>
                         <div className="space-y-2">
                             <Label>GSTIN</Label>

@@ -5,6 +5,8 @@ import { connectDB } from "@/lib/db";
 import Invoice from "@/models/Invoice";
 import Seller from "@/models/Seller";
 
+import { formatPhoneNumber } from "@/lib/utils";
+
 interface InvoiceRequestBody {
   invoiceNumber: string;
   customerId?: string;
@@ -12,12 +14,19 @@ interface InvoiceRequestBody {
   customerEmail?: string;
   customerPhone?: string;
   customerAddress?: string;
+  customerCity?: string;
+  customerState?: string;
+  customerPincode?: string;
   status?: string;
   notes?: string;
-  items: { name: string; quantity: number; price: number; gst: number; total: number; hsnCode?: string }[];
+  items: { name: string; quantity: number; price: number; gst: number; total: number; hsnCode?: string; description?: string }[];
   subtotal: number;
   totalGst: number;
   grandTotal: number;
+  discountName?: string;
+  discountDescription?: string;
+  discountType?: "flat" | "percentage";
+  discountValue?: number;
 }
 
 export async function GET(request: NextRequest) {
@@ -74,12 +83,19 @@ export async function POST(request: NextRequest) {
       customerEmail,
       customerPhone,
       customerAddress,
+      customerCity,
+      customerState,
+      customerPincode,
       status = "draft",
       notes,
       items,
       subtotal,
       totalGst,
       grandTotal,
+      discountName,
+      discountDescription,
+      discountType,
+      discountValue,
     } = body;
 
     const seller = await Seller.findOne({
@@ -99,20 +115,30 @@ export async function POST(request: NextRequest) {
       customerId,
       customerName,
       customerEmail,
-      customerPhone,
+      customerPhone: formatPhoneNumber(customerPhone),
       customerAddress,
+      customerCity,
+      customerState,
+      customerPincode,
       status,
       notes,
       items,
       subtotal,
       totalGst,
       grandTotal,
+      discountName,
+      discountDescription,
+      discountType,
+      discountValue,
       sellerDetails: selectedSeller
         ? {
           businessName: selectedSeller.businessName,
           address: selectedSeller.address,
+          city: selectedSeller.city,
+          state: selectedSeller.state,
+          pincode: selectedSeller.pincode,
           gstin: selectedSeller.gstin,
-          phone: selectedSeller.phone,
+          phone: formatPhoneNumber(selectedSeller.phone),
           email: selectedSeller.email,
         }
         : undefined,

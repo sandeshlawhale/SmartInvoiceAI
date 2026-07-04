@@ -37,6 +37,8 @@ export async function GET(
   }
 }
 
+import { formatPhoneNumber } from "@/lib/utils";
+
 export async function PUT(
   request: NextRequest,
   { params }: { params: { id: string } }
@@ -85,7 +87,7 @@ export async function PUT(
         state,
         pincode,
         gstin,
-        phone,
+        phone: formatPhoneNumber(phone),
         email,
         logo,
         bankName,

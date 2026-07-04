@@ -18,7 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, formatPhoneNumber } from "@/lib/utils";
 import { Plus, Trash2, Sparkles } from "lucide-react";
 import type { Customer, Product, InvoiceItem, Seller } from "@/types";
 import { AsyncCombobox } from "@/components/ui/async-combobox";
@@ -63,6 +63,12 @@ function InvoiceGeneratorContent() {
   const [customField, setCustomField] = useState("");
   const [status, setStatus] = useState<string>("draft");
 
+  // Discount form state
+  const [discountName, setDiscountName] = useState("");
+  const [discountDescription, setDiscountDescription] = useState("");
+  const [discountType, setDiscountType] = useState<"flat" | "percentage">("flat");
+  const [discountValue, setDiscountValue] = useState<number>(0);
+
   useEffect(() => {
     fetchData();
     if (invoiceId) {
@@ -85,6 +91,10 @@ function InvoiceGeneratorContent() {
         setCustomField(invoice.customField || "");
         setStatus(invoice.status || "draft");
         setItems(invoice.items);
+        setDiscountName(invoice.discountName || "");
+        setDiscountDescription(invoice.discountDescription || "");
+        setDiscountType(invoice.discountType || "flat");
+        setDiscountValue(invoice.discountValue || 0);
 
         // Set customer
         if (invoice.customerId) {
@@ -215,6 +225,7 @@ function InvoiceGeneratorContent() {
         price: 0,
         gst: 0,
         total: 0,
+        description: "",
       },
     ]);
   };
@@ -256,6 +267,7 @@ function InvoiceGeneratorContent() {
         price: product.price,
         gst: product.gst,
         hsnCode: product.hsnCode,
+        description: "",
       };
 
       // Recalculate total
@@ -277,7 +289,13 @@ function InvoiceGeneratorContent() {
       (sum, item) => sum + (item.price * item.quantity * item.gst) / 100,
       0
     );
-    const grandTotal = subtotal + totalGst;
+    let discountAmount = 0;
+    if (discountType === "flat") {
+      discountAmount = discountValue || 0;
+    } else if (discountType === "percentage") {
+      discountAmount = (subtotal * (discountValue || 0)) / 100;
+    }
+    const grandTotal = Math.max(0, subtotal + totalGst - discountAmount);
     return { subtotal, totalGst, grandTotal };
   };
 
@@ -405,8 +423,11 @@ function InvoiceGeneratorContent() {
           customerId: selectedCustomerId,
           customerName: selectedCustomer.name,
           customerEmail: selectedCustomer.email,
-          customerPhone: selectedCustomer.phone,
+          customerPhone: formatPhoneNumber(selectedCustomer.phone),
           customerAddress: selectedCustomer.address,
+          customerCity: selectedCustomer.city,
+          customerState: selectedCustomer.state,
+          customerPincode: selectedCustomer.pincode,
           customerGstin: selectedCustomer.gstin,
           subtotal,
           totalGst,
@@ -417,6 +438,10 @@ function InvoiceGeneratorContent() {
           status,
           notes,
           customField,
+          discountName,
+          discountDescription,
+          discountType,
+          discountValue,
         }),
       });
 
@@ -634,7 +659,7 @@ function InvoiceGeneratorContent() {
                               className="w-full"
                             />
 
-                            <div className="grid grid-cols-3 gap-2 mt-2">
+                             <div className="grid grid-cols-3 gap-2 mt-2">
                               <Input
                                 type="number"
                                 placeholder="Qty"
@@ -660,6 +685,14 @@ function InvoiceGeneratorContent() {
                                 }
                               />
                             </div>
+                            <Input
+                              placeholder="Item description (shows below product name)"
+                              value={item.description || ""}
+                              onChange={(e) =>
+                                updateItem(index, "description", e.target.value)
+                              }
+                              className="mt-1 text-xs"
+                            />
                           </div>
                           <Button
                             variant="destructive"
@@ -675,6 +708,58 @@ function InvoiceGeneratorContent() {
                         <Plus className="mr-2 h-4 w-4" />
                         Add Item
                       </Button>
+                    </div>
+                  </div>
+
+                  {/* Discount options just above custom fields */}
+                  <div className="border p-3 rounded space-y-3 bg-muted/30">
+                    <h4 className="font-semibold text-sm">Discount Settings</h4>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="space-y-1">
+                        <Label className="text-xs">Discount Name</Label>
+                        <Input
+                          value={discountName}
+                          onChange={(e) => setDiscountName(e.target.value)}
+                          placeholder="Festival Discount"
+                          className="h-8 text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">Discount Value</Label>
+                        <Input
+                          type="number"
+                          value={discountValue || ""}
+                          onChange={(e) => setDiscountValue(Number(e.target.value))}
+                          placeholder="0"
+                          className="h-8 text-xs"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="space-y-1">
+                        <Label className="text-xs">Discount Type</Label>
+                        <Select
+                          value={discountType}
+                          onValueChange={(val: "flat" | "percentage") => setDiscountType(val)}
+                        >
+                          <SelectTrigger className="h-8 text-xs">
+                            <SelectValue placeholder="Select type" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="flat">Flat (INR)</SelectItem>
+                            <SelectItem value="percentage">Percentage (%)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">Description</Label>
+                        <Input
+                          value={discountDescription}
+                          onChange={(e) => setDiscountDescription(e.target.value)}
+                          placeholder="Apply discount description"
+                          className="h-8 text-xs"
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -733,6 +818,10 @@ function InvoiceGeneratorContent() {
               grandTotal={grandTotal}
               notes={notes}
               customField={customField}
+              discountName={discountName}
+              discountDescription={discountDescription}
+              discountType={discountType}
+              discountValue={discountValue}
             />
           </div>
         </div>
