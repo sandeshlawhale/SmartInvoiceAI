@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { DashboardLayout } from "@/components/layout/dashboard-layout";
-import { InvoicePreview } from "@/components/invoice-preview";
+import { InvoicePreview, InvoiceCustomizationData } from "@/components/invoice-preview";
 import { FileUploader } from "@/components/file-uploader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -38,7 +38,23 @@ export default function InvoiceReaderPage() {
   const [ocrText, setOcrText] = useState("");
   const [processing, setProcessing] = useState(false);
   const [invoiceData, setInvoiceData] = useState<InvoiceData | null>(null);
+  const [customization, setCustomization] = useState<InvoiceCustomizationData | null>(null);
   const { toast } = useToast();
+
+  useEffect(() => {
+    async function loadCustomization() {
+      try {
+        const res = await fetch("/api/invoice-customization");
+        if (res.ok) {
+          const data = await res.json();
+          setCustomization(data);
+        }
+      } catch (error) {
+        console.error("Error loading invoice customization:", error);
+      }
+    }
+    loadCustomization();
+  }, []);
 
   const handleFileSelect = (selectedFile: File) => {
     setFile(selectedFile);
@@ -216,6 +232,7 @@ export default function InvoiceReaderPage() {
                   totalGst={invoiceData.totals?.totalGst || 0}
                   grandTotal={invoiceData.totals?.grandTotal || 0}
                   notes={invoiceData.invoice?.notes}
+                  customization={customization || undefined}
                 />
                 <Button onClick={handleCreateInvoice} className="w-full">
                   <FileText className="mr-2 h-4 w-4" />

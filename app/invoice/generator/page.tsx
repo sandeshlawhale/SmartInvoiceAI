@@ -3,7 +3,7 @@
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { DashboardLayout } from "@/components/layout/dashboard-layout";
-import { InvoicePreview } from "@/components/invoice-preview";
+import { InvoicePreview, InvoiceCustomizationData } from "@/components/invoice-preview";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -62,6 +62,7 @@ function InvoiceGeneratorContent() {
   const [newProductName, setNewProductName] = useState("");
   const [customField, setCustomField] = useState("");
   const [status, setStatus] = useState<string>("draft");
+  const [customization, setCustomization] = useState<InvoiceCustomizationData | null>(null);
 
   // Discount form state
   const [discountName, setDiscountName] = useState("");
@@ -71,6 +72,7 @@ function InvoiceGeneratorContent() {
 
   useEffect(() => {
     fetchData();
+    fetchCustomization();
     if (invoiceId) {
       fetchInvoiceDetails(invoiceId);
     } else {
@@ -78,6 +80,18 @@ function InvoiceGeneratorContent() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [invoiceId]);
+
+  const fetchCustomization = async () => {
+    try {
+      const res = await fetch("/api/invoice-customization");
+      if (res.ok) {
+        const data = await res.json();
+        setCustomization(data);
+      }
+    } catch (error) {
+      console.error("Error loading invoice customization:", error);
+    }
+  };
 
   const fetchInvoiceDetails = async (id: string) => {
     try {
@@ -822,6 +836,7 @@ function InvoiceGeneratorContent() {
               discountDescription={discountDescription}
               discountType={discountType}
               discountValue={discountValue}
+              customization={customization || undefined}
             />
           </div>
         </div>

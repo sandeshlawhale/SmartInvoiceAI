@@ -1,0 +1,142 @@
+import mongoose, { Schema, Document, Model } from "mongoose";
+
+export interface IInvoiceCustomization extends Document {
+  userId: mongoose.Types.ObjectId;
+  logoUrl?: string;
+  businessName: string;
+  tagline?: string;
+  primaryColor: string;
+  headerLayout: string;
+  footerLayout: string;
+  showLogo: boolean;
+  showBusinessName: boolean;
+  showTagline: boolean;
+  showPhone: boolean;
+  showEmail: boolean;
+  showWebsite: boolean;
+  showAddress: boolean;
+  showThankYou: boolean;
+  showNotes: boolean;
+  showWebsiteFooter: boolean;
+  showSocialLinks: boolean;
+  showPoweredBy: boolean;
+  thankYouMessage: string;
+  notes: string;
+  website?: string;
+  socialLinks?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const InvoiceCustomizationSchema: Schema = new Schema(
+  {
+    userId: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      unique: true,
+    },
+    logoUrl: {
+      type: String,
+      default: "",
+    },
+    businessName: {
+      type: String,
+      required: true,
+      default: "Smart Invoice AI",
+    },
+    tagline: {
+      type: String,
+      default: "",
+    },
+    primaryColor: {
+      type: String,
+      default: "#3b82f6", // Default Indigo/Blue color
+    },
+    headerLayout: {
+      type: String,
+      enum: ["layout1", "layout2", "layout3"],
+      default: "layout1",
+    },
+    footerLayout: {
+      type: String,
+      enum: ["layout1", "layout2", "layout3"],
+      default: "layout1",
+    },
+    showLogo: {
+      type: Boolean,
+      default: true,
+    },
+    showBusinessName: {
+      type: Boolean,
+      default: true,
+    },
+    showTagline: {
+      type: Boolean,
+      default: true,
+    },
+    showPhone: {
+      type: Boolean,
+      default: true,
+    },
+    showEmail: {
+      type: Boolean,
+      default: true,
+    },
+    showWebsite: {
+      type: Boolean,
+      default: true,
+    },
+    showAddress: {
+      type: Boolean,
+      default: true,
+    },
+    showThankYou: {
+      type: Boolean,
+      default: true,
+    },
+    showNotes: {
+      type: Boolean,
+      default: true,
+    },
+    showWebsiteFooter: {
+      type: Boolean,
+      default: true,
+    },
+    showSocialLinks: {
+      type: Boolean,
+      default: true,
+    },
+    showPoweredBy: {
+      type: Boolean,
+      default: true,
+    },
+    thankYouMessage: {
+      type: String,
+      default: "Thank you for your business!",
+    },
+    notes: {
+      type: String,
+      default: "Create professional invoices effortlessly with Smart Invoice AI.",
+    },
+    website: {
+      type: String,
+      default: "www.smartinvoice.ai",
+    },
+    socialLinks: {
+      type: String,
+      default: "@smartinvoiceai",
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+InvoiceCustomizationSchema.index({ userId: 1 });
+
+const InvoiceCustomization: Model<IInvoiceCustomization> =
+  mongoose.models.InvoiceCustomization ||
+  mongoose.model<IInvoiceCustomization>("InvoiceCustomization", InvoiceCustomizationSchema);
+
+export default InvoiceCustomization;
