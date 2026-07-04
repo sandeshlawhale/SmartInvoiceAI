@@ -122,6 +122,17 @@ export function InvoicePreview({
 
   const handlePrint = useReactToPrint({
     contentRef: invoiceRef,
+    pageStyle: `
+      @page {
+        margin: 10mm;
+      }
+      @media print {
+        body {
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+      }
+    `
   });
 
   const handleDownloadPDF = async () => {
@@ -223,14 +234,14 @@ export function InvoicePreview({
         >
           Invoice
         </h1>
-        <p className="text-[10px] font-bold text-gray-500">#{invoiceNumber}</p>
+        <p className="text-[11px] font-bold text-gray-500">#{invoiceNumber}</p>
         {invoiceDate && (
-          <p className="text-gray-600 text-[8px] mt-0.5">
+          <p className="text-gray-600 text-[9px] mt-0.5">
             <span className="font-semibold">Date:</span> {formatDate(invoiceDate)}
           </p>
         )}
         {dueDate && (
-          <p className="text-gray-600 text-[8px]">
+          <p className="text-gray-600 text-[9px]">
             <span className="font-semibold">Due:</span> {formatDate(dueDate)}
           </p>
         )}
@@ -303,28 +314,28 @@ export function InvoicePreview({
 
   const renderFooter = () => {
     const thankYouNode = c.showThankYou && c.thankYouMessage && (
-      <p className="text-[9px] font-semibold text-gray-800">{c.thankYouMessage}</p>
+      <p className="text-[10px] font-semibold text-gray-800">{c.thankYouMessage}</p>
     );
 
     const notesNode = c.showNotes && c.notes && (
-      <p className="text-[8px] text-gray-500 italic leading-snug">
+      <p className="text-[9px] text-gray-500 italic leading-snug">
         <span className="font-bold not-italic mr-1 text-gray-600">Note:</span>
         {c.notes}
       </p>
     );
 
     const websiteNode = c.showWebsiteFooter && c.website && (
-      <p className="text-[9px] font-bold" style={{ color: c.primaryColor }}>
+      <p className="text-[10px] font-bold" style={{ color: c.primaryColor }}>
         {c.website}
       </p>
     );
 
     const socialNode = c.showSocialLinks && c.socialLinks && (
-      <p className="text-[8px] text-gray-500">{c.socialLinks}</p>
+      <p className="text-[9px] text-gray-500">{c.socialLinks}</p>
     );
 
     const poweredByNode = c.showPoweredBy && (
-      <div className="text-center text-[7px] text-gray-400 pt-1 border-t border-gray-100 w-full">
+      <div className="text-center text-[8px] text-gray-400 pt-1 border-t border-gray-100 w-full">
         Powered by <span className="font-bold text-gray-500">Smart Invoice AI</span>
       </div>
     );
@@ -358,8 +369,8 @@ export function InvoicePreview({
     }
 
     return (
-      <div className="pt-1.5 mt-auto w-full flex flex-col gap-1">
-        <div className="h-[2px] w-full" style={{ backgroundColor: c.primaryColor }} />
+      <div className="pt-3 pb-3 mt-auto w-full flex flex-col gap-1.5">
+        <div className="h-[2px] w-full mb-1" style={{ backgroundColor: c.primaryColor }} />
         {footerContent}
         {poweredByNode}
       </div>
@@ -380,7 +391,7 @@ export function InvoicePreview({
       <div
         ref={invoiceRef}
         className={cn(
-          "bg-white text-black p-4 shadow-md flex flex-col h-full aspect-[148/210] space-y-2 text-[10px] select-none",
+          "bg-white text-black p-4 shadow-md flex flex-col h-full aspect-[148/210] space-y-2 text-[11px] select-none print:shadow-none print:p-0 print:w-full print:h-auto print:aspect-auto print:max-w-none print:min-h-0",
           className
         )}
         style={{
@@ -477,7 +488,7 @@ export function InvoicePreview({
         </div>
 
         {/* Items Table - Takes available space */}
-        <div className="flex-grow pt-1">
+        <div className="pt-1">
           <table className="w-full border-collapse">
             <thead>
               <tr
@@ -646,7 +657,7 @@ export function InvoicePreview({
         {/* A5 Container - Optimized spacing and reduced font sizes */}
         <div
           ref={invoiceRef}
-          className="bg-white text-black p-4 shadow-md flex flex-col w-full max-w-[148mm] min-h-[210mm] space-y-2 text-[10px]"
+          className="bg-white text-black p-4 shadow-md flex flex-col w-full max-w-[148mm] min-h-[210mm] space-y-2 text-[11px] print:shadow-none print:p-0 print:w-full print:h-auto print:max-w-none print:min-h-0"
           style={{
             boxSizing: "border-box",
           }}
@@ -740,8 +751,8 @@ export function InvoicePreview({
             </div>
           </div>
 
-          {/* Items Table - Takes available space */}
-          <div className="flex-grow pt-1">
+          {/* Items Table */}
+          <div className="min-h-[300px] pt-1">
             <table className="w-full border-collapse">
               <thead>
                 <tr
@@ -820,7 +831,7 @@ export function InvoicePreview({
           </div>
 
           {/* Bottom Section: Custom Field & Totals */}
-          <div className="flex justify-between items-start border-t pt-1.5 mt-1">
+          <div className="flex justify-between items-start border-t pt-1.5 mt-10">
             {/* Left: Custom Field */}
             <div className="w-1/2 pr-6">
               {customField && (
