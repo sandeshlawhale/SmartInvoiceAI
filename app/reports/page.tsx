@@ -98,7 +98,6 @@ export default function ReportsPage() {
         <div className="space-y-6">
           <div className="flex items-center justify-between">
             <div className="space-y-2">
-              <Skeleton className="h-8 w-48" />
               <Skeleton className="h-4 w-64" />
             </div>
             <Skeleton className="h-10 w-32" />
@@ -159,7 +158,6 @@ export default function ReportsPage() {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold">Reports</h1>
             <p className="text-muted-foreground">View analytics and export reports</p>
           </div>
           <Button onClick={handleExportPDF}>

@@ -6,6 +6,9 @@ export interface ICustomer extends Document {
   email?: string;
   phone?: string;
   address?: string;
+  city?: string;
+  state?: string;
+  pincode?: string;
   gstin?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -33,6 +36,18 @@ const CustomerSchema: Schema = new Schema(
       trim: true,
     },
     address: {
+      type: String,
+      trim: true,
+    },
+    city: {
+      type: String,
+      trim: true,
+    },
+    state: {
+      type: String,
+      trim: true,
+    },
+    pincode: {
       type: String,
       trim: true,
     },

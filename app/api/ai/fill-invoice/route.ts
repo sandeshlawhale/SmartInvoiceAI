@@ -1,14 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import OpenAI from "openai";
+import { getGeminiModel } from "@/lib/gemini";
 import { connectDB } from "@/lib/db";
 import Customer from "@/models/Customer";
 import Product from "@/models/Product";
-
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
 
 export async function POST(request: NextRequest) {
   try {
@@ -76,17 +72,10 @@ Return ONLY valid JSON in this exact format:
   }
 }`;
 
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: text },
-      ],
-      response_format: { type: "json_object" },
-      temperature: 0.3,
-    });
+    const model = getGeminiModel("gemini-2.5-flash", "application/json", 0.3, systemPrompt);
 
-    const responseText = completion.choices[0]?.message?.content;
+    const result = await model.generateContent(text);
+    const responseText = result.response.text();
 
     if (!responseText) {
       return NextResponse.json(

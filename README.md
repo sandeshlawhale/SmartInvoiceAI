@@ -1,6 +1,6 @@
 # Smart Invoice AI
 
-A complete AI-powered invoice management system built with Next.js, TypeScript, MongoDB, and OpenAI.
+A complete AI-powered invoice management system built with Next.js, TypeScript, MongoDB, and Gemini.
 
 ## Features
 
@@ -15,7 +15,7 @@ A complete AI-powered invoice management system built with Next.js, TypeScript, 
 
 - **Frontend**: Next.js 14+ (App Router), TypeScript, TailwindCSS, ShadCN UI
 - **Backend**: Next.js API Routes, Mongoose
-- **AI**: OpenAI API (direct calls)
+- **AI**: Gemini API (direct calls)
 - **OCR**: Tesseract.js
 - **Auth**: NextAuth.js
 
@@ -29,7 +29,7 @@ npm install
 2. Set up environment variables:
 ```bash
 cp .env.example .env
-# Edit .env with your MongoDB URI, OpenAI API key, and NextAuth secret
+# Edit .env with your MongoDB URI, Gemini API key, and NextAuth secret
 ```
 
 3. Run the development server:

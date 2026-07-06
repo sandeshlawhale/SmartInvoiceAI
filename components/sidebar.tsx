@@ -12,6 +12,7 @@ import {
   Settings,
   Receipt,
   ScanLine,
+  Palette,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,7 @@ const navigation = [
   { name: "Invoice Generator", href: "/invoice/generator", icon: FileText },
   { name: "Invoice Reader", href: "/invoice/reader", icon: ScanLine },
   { name: "Invoice Tracker", href: "/invoice", icon: Receipt },
+  { name: "Customize Invoice", href: "/settings/customize", icon: Palette },
   { name: "Customers", href: "/customers", icon: Users },
   { name: "Products", href: "/products", icon: Package },
   { name: "Profiles", href: "/settings", icon: Settings },

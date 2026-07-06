@@ -1,11 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import OpenAI from "openai";
-
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+import { getGeminiModel } from "@/lib/gemini";
 
 export async function POST(request: NextRequest) {
   try {
@@ -74,17 +70,10 @@ Return ONLY valid JSON in this exact format:
   }
 }`;
 
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: ocrText },
-      ],
-      response_format: { type: "json_object" },
-      temperature: 0.2,
-    });
+    const model = getGeminiModel("gemini-2.5-flash", "application/json", 0.2, systemPrompt);
 
-    const responseText = completion.choices[0]?.message?.content;
+    const result = await model.generateContent(ocrText);
+    const responseText = result.response.text();
 
     if (!responseText) {
       return NextResponse.json(
@@ -95,7 +84,6 @@ Return ONLY valid JSON in this exact format:
 
     const parsedData = JSON.parse(responseText);
 
-    return NextResponse.json(parsedData, { status: 200 });
     return NextResponse.json(parsedData, { status: 200 });
   } catch (error: unknown) {
     console.error("AI read-invoice error:", error);

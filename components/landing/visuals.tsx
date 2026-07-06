@@ -28,7 +28,8 @@ export function Visuals() {
                     <video
                         ref={videoRef}
                         className="w-full h-full object-cover"
-                        autoPlay
+                        poster="/videos/SmartInvoiceAI_Tutorial_Poster.png"
+                        // autoPlay 
                         muted
                         loop
                         playsInline

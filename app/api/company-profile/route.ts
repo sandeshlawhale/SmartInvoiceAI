@@ -27,6 +27,8 @@ export async function GET() {
   }
 }
 
+import { formatPhoneNumber } from "@/lib/utils";
+
 export async function POST(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
@@ -69,7 +71,7 @@ export async function POST(request: NextRequest) {
         state,
         pincode,
         gstin,
-        phone,
+        phone: formatPhoneNumber(phone),
         email,
         logo,
         bankName,
@@ -79,7 +81,6 @@ export async function POST(request: NextRequest) {
       { upsert: true, new: true, runValidators: true }
     );
 
-    return NextResponse.json(profile, { status: 200 });
     return NextResponse.json(profile, { status: 200 });
   } catch (error: unknown) {
     console.error("Update company profile error:", error);

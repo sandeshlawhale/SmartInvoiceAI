@@ -4,6 +4,8 @@ import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import Customer from "@/models/Customer";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
@@ -37,6 +39,8 @@ export async function GET(
   }
 }
 
+import { formatPhoneNumber } from "@/lib/utils";
+
 export async function PUT(
   request: NextRequest,
   { params }: { params: { id: string } }
@@ -49,13 +53,22 @@ export async function PUT(
     }
 
     const body = await request.json();
-    const { name, email, phone, address, gstin } = body;
+    const { name, email, phone, address, city, state, pincode, gstin } = body;
 
     await connectDB();
 
     const customer = await Customer.findOneAndUpdate(
       { _id: params.id, userId: session.user.id },
-      { name, email, phone, address, gstin },
+      {
+        name,
+        email,
+        phone: formatPhoneNumber(phone),
+        address,
+        city,
+        state,
+        pincode,
+        gstin,
+      },
       { new: true, runValidators: true }
     );
 

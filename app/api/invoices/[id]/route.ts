@@ -37,6 +37,8 @@ export async function GET(
   }
 }
 
+import { formatPhoneNumber } from "@/lib/utils";
+
 export async function PUT(
   request: NextRequest,
   { params }: { params: { id: string } }
@@ -56,12 +58,19 @@ export async function PUT(
       customerEmail,
       customerPhone,
       customerAddress,
+      customerCity,
+      customerState,
+      customerPincode,
       customerGstin,
       items,
       invoiceDate,
       dueDate,
       status,
       notes,
+      discountName,
+      discountDescription,
+      discountType,
+      discountValue,
     } = body;
 
     await connectDB();
@@ -71,7 +80,7 @@ export async function PUT(
     let totalGst = 0;
 
     if (items && items.length > 0) {
-      items.forEach((item: { name: string; quantity: number; price: number; gst: number; total: number; hsnCode?: string }) => {
+      items.forEach((item: { name: string; quantity: number; price: number; gst: number; total: number; hsnCode?: string; description?: string }) => {
         const itemTotal = item.price * item.quantity;
         const itemGst = (itemTotal * item.gst) / 100;
         subtotal += itemTotal;
@@ -79,7 +88,14 @@ export async function PUT(
       });
     }
 
-    const grandTotal = subtotal + totalGst;
+    let discountAmount = 0;
+    if (discountType === "flat") {
+      discountAmount = discountValue || 0;
+    } else if (discountType === "percentage") {
+      discountAmount = (subtotal * (discountValue || 0)) / 100;
+    }
+
+    const grandTotal = Math.max(0, subtotal + totalGst - discountAmount);
 
     const updateData: {
       invoiceNumber: string;
@@ -88,12 +104,19 @@ export async function PUT(
       customerEmail?: string;
       customerPhone?: string;
       customerAddress?: string;
+      customerCity?: string;
+      customerState?: string;
+      customerPincode?: string;
       customerGstin?: string;
       invoiceDate?: Date;
       dueDate?: Date;
       status?: string;
       notes?: string;
-      items?: { name: string; quantity: number; price: number; gst: number; total: number; hsnCode?: string }[];
+      discountName?: string;
+      discountDescription?: string;
+      discountType?: string;
+      discountValue?: number;
+      items?: { name: string; quantity: number; price: number; gst: number; total: number; hsnCode?: string; description?: string }[];
       subtotal?: number;
       totalGst?: number;
       grandTotal?: number;
@@ -102,17 +125,24 @@ export async function PUT(
       customerId,
       customerName,
       customerEmail,
-      customerPhone,
+      customerPhone: formatPhoneNumber(customerPhone),
       customerAddress,
+      customerCity,
+      customerState,
+      customerPincode,
       customerGstin,
       invoiceDate: invoiceDate ? new Date(invoiceDate) : undefined,
       dueDate: dueDate ? new Date(dueDate) : undefined,
       status,
       notes,
+      discountName,
+      discountDescription,
+      discountType,
+      discountValue,
     };
 
     if (items) {
-      updateData.items = items.map((item: { name: string; quantity: number; price: number; gst: number; total: number; hsnCode?: string }) => ({
+      updateData.items = items.map((item: { name: string; quantity: number; price: number; gst: number; total: number; hsnCode?: string; description?: string }) => ({
         ...item,
         total: item.price * item.quantity + (item.price * item.quantity * item.gst) / 100,
       }));

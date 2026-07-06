@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Seller } from "@/types";
+import { formatPhoneNumber } from "@/lib/utils";
 
 interface SellerDialogProps {
     onSuccess?: (seller: Seller) => void;
@@ -100,10 +101,15 @@ export function SellerDialog({ onSuccess }: SellerDialogProps) {
                 : "/api/sellers";
             const method = editingSeller ? "PUT" : "POST";
 
+            const dataToSave = {
+                ...formData,
+                phone: formatPhoneNumber(formData.phone),
+            };
+
             const response = await fetch(url, {
                 method,
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(formData),
+                body: JSON.stringify(dataToSave),
             });
 
             if (response.ok) {

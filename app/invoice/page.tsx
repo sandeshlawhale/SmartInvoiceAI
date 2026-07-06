@@ -43,7 +43,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { InvoicePreview } from "@/components/invoice-preview";
+import { InvoicePreview, InvoiceCustomizationData } from "@/components/invoice-preview";
 
 export default function InvoiceTrackerPage() {
   const router = useRouter();
@@ -57,14 +57,28 @@ export default function InvoiceTrackerPage() {
   const [invoiceToDelete, setInvoiceToDelete] = useState<string | null>(null);
   const [downloadingInvoice, setDownloadingInvoice] = useState<Invoice | null>(null);
   const [defaultSeller, setDefaultSeller] = useState<Seller | null>(null);
+  const [customization, setCustomization] = useState<InvoiceCustomizationData | null>(null);
   const downloadRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
 
   useEffect(() => {
     fetchInvoices();
     fetchDefaultSeller();
+    fetchCustomization();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusFilter]);
+
+  const fetchCustomization = async () => {
+    try {
+      const response = await fetch("/api/invoice-customization");
+      if (response.ok) {
+        const data = await response.json();
+        setCustomization(data);
+      }
+    } catch (error) {
+      console.error("Error fetching customization:", error);
+    }
+  };
 
   useEffect(() => {
     if (downloadingInvoice && downloadRef.current) {
@@ -232,7 +246,6 @@ export default function InvoiceTrackerPage() {
         <div className="space-y-6">
           <div className="flex items-center justify-between">
             <div className="space-y-2">
-              <Skeleton className="h-8 w-48" />
               <Skeleton className="h-4 w-64" />
             </div>
           </div>
@@ -271,7 +284,6 @@ export default function InvoiceTrackerPage() {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold">Invoice Tracker</h1>
             <p className="text-muted-foreground">View and manage all your invoices</p>
           </div>
         </div>
@@ -467,6 +479,7 @@ export default function InvoiceTrackerPage() {
                 grandTotal={selectedInvoice.grandTotal}
                 notes={selectedInvoice.notes}
                 customField={selectedInvoice.customField}
+                customization={customization || undefined}
               />
             )}
           </DialogContent>
@@ -514,6 +527,7 @@ export default function InvoiceTrackerPage() {
                 grandTotal={downloadingInvoice.grandTotal}
                 notes={downloadingInvoice.notes}
                 customField={downloadingInvoice.customField}
+                customization={customization || undefined}
               />
             </div>
           )}

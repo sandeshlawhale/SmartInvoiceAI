@@ -4,7 +4,7 @@
 
 - Node.js 18+ installed
 - MongoDB instance (local or cloud)
-- OpenAI API key
+- Gemini API key
 
 ## Installation Steps
 
@@ -24,8 +24,8 @@
    NEXTAUTH_URL=http://localhost:3000
    NEXTAUTH_SECRET=your-secret-key-here-change-in-production
    
-   # OpenAI
-   OPENAI_API_KEY=your-openai-api-key-here
+   # Gemini
+   GEMINI_API_KEY=your-gemini-api-key-here
    
    # Node Environment
    NODE_ENV=development
@@ -33,7 +33,7 @@
 
    **Important:** 
    - Generate a secure random string for `NEXTAUTH_SECRET` (you can use `openssl rand -base64 32`)
-   - Replace `your-openai-api-key-here` with your actual OpenAI API key
+   - Replace `your-gemini-api-key-here` with your actual Gemini API key
    - Update `MONGODB_URI` if using a remote MongoDB instance
 
 3. **Run Development Server**
@@ -142,7 +142,7 @@
 
 - **Frontend:** Next.js 14+ (App Router), TypeScript, TailwindCSS, ShadCN UI
 - **Backend:** Next.js API Routes, Mongoose
-- **AI:** OpenAI API (direct calls, no LangChain)
+- **AI:** Gemini API (direct calls, no LangChain)
 - **OCR:** Tesseract.js
 - **Auth:** NextAuth.js
 - **Charts:** Recharts
@@ -155,10 +155,9 @@
 - Check `MONGODB_URI` in `.env`
 - Verify network connectivity if using remote MongoDB
 
-### OpenAI API Errors
+### Gemini API Errors
 - Verify your API key is correct
-- Check your OpenAI account has credits
-- Ensure API key has proper permissions
+- Ensure API key has proper permissions and quota limit
 
 ### OCR Not Working
 - Tesseract.js requires time to initialize on first use
