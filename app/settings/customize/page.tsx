@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Building2, Eye, Palette, PanelBottom, PanelTop, RotateCcw } from "lucide-react";
+import Link from "next/link";
+import { Building2, Eye, FileText, Palette, PanelBottom, PanelTop, RotateCcw } from "lucide-react";
 import {
   ImageField,
   LayoutPicker,
@@ -18,6 +19,13 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useInvoiceDesign } from "@/hooks/use-invoice-design";
 import { DEFAULT_DESIGN, type InvoiceDesign, brandColors } from "@/lib/invoice-design";
@@ -105,7 +113,7 @@ const FOOTER_LAYOUTS = [
   },
 ];
 
-const SECTIONS = { branding: true, header: true, details: true, footer: true };
+const SECTIONS = { branding: true, header: true, details: true, content: true, footer: true };
 
 export default function CustomizeInvoicePage() {
   const { design, failed, retry, change } = useInvoiceDesign("/api/invoice-customization");
@@ -293,6 +301,41 @@ export default function CustomizeInvoicePage() {
                 {row("showWebsiteFooter", "Website in the footer")}
               </div>
             )}
+          </CollapsibleCard>
+
+          <CollapsibleCard title="Page and content" icon={FileText} {...section("content")}>
+            <div className="space-y-2 pb-3">
+              <Label htmlFor="paperSize">Paper size</Label>
+              <Select
+                value={design.paperSize}
+                onValueChange={(paperSize: InvoiceDesign["paperSize"]) => change({ paperSize })}
+              >
+                <SelectTrigger id="paperSize" className="max-w-[300px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="a4">A4, full page</SelectItem>
+                  <SelectItem value="a5">A5, half page with smaller text</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">Used for PDFs and printing.</p>
+            </div>
+            <div className="divide-y border-t">
+              {row("showHsn", "HSN/SAC codes", "Usually needed on GST invoices to other businesses")}
+              {row("showServiceDates", "Service dates")}
+              {row("showPaymentDetails", "Bank and UPI details")}
+              {row(
+                "showTerms",
+                "Terms & Conditions",
+                <>
+                  Write them for each seller in{" "}
+                  <Link href="/settings" className="text-link underline underline-offset-2">
+                    Profiles
+                  </Link>
+                </>
+              )}
+              {row("showSignature", "Signature", "Tax invoices need one, by hand or as an image")}
+            </div>
           </CollapsibleCard>
 
           <CollapsibleCard title="Footer" icon={PanelBottom} {...section("footer")}>

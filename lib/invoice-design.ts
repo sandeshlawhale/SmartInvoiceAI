@@ -6,6 +6,7 @@ export interface InvoiceDesign {
   businessName: string;
   tagline: string;
   primaryColor: string;
+  paperSize: "a4" | "a5";
   headerLayout: "layout1" | "layout2" | "layout3";
   footerLayout: "layout1" | "layout2" | "layout3";
   showLogo: boolean;
@@ -20,6 +21,11 @@ export interface InvoiceDesign {
   showWebsiteFooter: boolean;
   showSocialLinks: boolean;
   showPoweredBy: boolean;
+  showHsn: boolean;
+  showServiceDates: boolean;
+  showPaymentDetails: boolean;
+  showTerms: boolean;
+  showSignature: boolean;
   thankYouMessage: string;
   notes: string;
   website: string;
@@ -32,6 +38,7 @@ export const DEFAULT_DESIGN: InvoiceDesign = {
   businessName: "",
   tagline: "",
   primaryColor: "#3b82f6",
+  paperSize: "a4",
   headerLayout: "layout1",
   footerLayout: "layout1",
   showLogo: true,
@@ -46,6 +53,11 @@ export const DEFAULT_DESIGN: InvoiceDesign = {
   showWebsiteFooter: true,
   showSocialLinks: true,
   showPoweredBy: true,
+  showHsn: true,
+  showServiceDates: true,
+  showPaymentDetails: true,
+  showTerms: true,
+  showSignature: true,
   thankYouMessage: "Thank you for your business!",
   notes: "",
   website: "",
@@ -53,6 +65,7 @@ export const DEFAULT_DESIGN: InvoiceDesign = {
 };
 
 const CHOICES: Partial<Record<keyof InvoiceDesign, string[]>> = {
+  paperSize: ["a4", "a5"],
   headerLayout: ["layout1", "layout2", "layout3"],
   footerLayout: ["layout1", "layout2", "layout3"],
 };

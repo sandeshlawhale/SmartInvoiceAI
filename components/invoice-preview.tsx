@@ -111,11 +111,15 @@ export function InvoicePreview({
 }: InvoicePreviewProps) {
   const invoiceRef = useRef<HTMLDivElement>(null);
 
+  const paper = customization?.paperSize || DEFAULT_DESIGN.paperSize;
+
   const handlePrint = useReactToPrint({
     contentRef: invoiceRef,
+    // The sheet is laid out at A5 size; A4 has the same shape and is larger
     pageStyle: `
       @page {
-        margin: 10mm;
+        size: ${paper === "a4" ? "A4" : "A5"};
+        margin: ${paper === "a4" ? "9mm" : "6.3mm"};
       }
       @media print {
         body {
@@ -123,8 +127,14 @@ export function InvoicePreview({
           -webkit-print-color-adjust: exact;
           print-color-adjust: exact;
         }
+        [data-paper] {
+          width: 135.4mm !important;
+          min-height: 195mm !important;
+          padding: 0 !important;
+          zoom: ${paper === "a4" ? Math.SQRT2 : 1};
+        }
       }
-    `
+    `,
   });
 
   const handleDownloadPDF = async () => {
@@ -497,7 +507,7 @@ export function InvoicePreview({
                         {item.description}
                       </p>
                     )}
-                    {item.duration && item.startDate && item.endDate && (
+                    {c.showServiceDates && item.duration && item.startDate && item.endDate && (
                       <p className="mt-0.5 text-[8px] text-gray-600">
                         Service period: {formatPeriod(item.startDate, item.endDate)} (
                         {formatDuration(item.duration)})
@@ -508,13 +518,13 @@ export function InvoicePreview({
                         {item.includes.map(toIncludedItem).map((entry, i) => (
                           <li key={i}>
                             • {entry.name}
-                            {entry.startDate && entry.endDate &&
+                            {c.showServiceDates && entry.startDate && entry.endDate &&
                               `: ${formatPeriod(entry.startDate, entry.endDate)}`}
                           </li>
                         ))}
                       </ul>
                     )}
-                    {item.hsnCode && (
+                    {c.showHsn && item.hsnCode && (
                       <p className="text-[8px] text-gray-500 mt-0.5">
                         HSN/SAC: {item.hsnCode}
                       </p>
@@ -569,14 +579,14 @@ export function InvoicePreview({
           </table>
         </div>
 
-        {/* Bottom Section: Custom Field & Totals */}
+        {/* Payment details, notes and totals */}
         <div
           data-pdf-keep
           className="flex justify-between items-start border-t border-gray-200 pt-1.5"
         >
-          {/* Left: Custom Field & Notes */}
+          {/* Left: payment details and notes */}
           <div className="w-1/2 pr-6 space-y-1">
-            {paymentDetails.length > 0 && (
+            {c.showPaymentDetails && paymentDetails.length > 0 && (
               <div className="p-1.5">
                 <h4 className="font-bold text-[8px] uppercase tracking-wider text-gray-500 mb-0.5">
                   Payment Details
@@ -586,16 +596,6 @@ export function InvoicePreview({
                     {label}: <span className="font-semibold">{value}</span>
                   </p>
                 ))}
-              </div>
-            )}
-            {customField && (
-              <div className="bg-gray-50/80 p-1.5 rounded border border-gray-100">
-                <h4 className="font-bold text-[8px] uppercase tracking-wider text-gray-500 mb-0.5">
-                  Additional Details
-                </h4>
-                <p className="whitespace-pre-wrap text-[8px] text-gray-700 leading-tight">
-                  {customField}
-                </p>
               </div>
             )}
             {notes && (
@@ -646,10 +646,21 @@ export function InvoicePreview({
           </div>
         </div>
 
+        {c.showTerms && customField?.trim() && (
+          <div data-pdf-keep className="rounded border border-gray-200 px-2 py-1.5">
+            <h4 className="mb-0.5 text-[8px] font-bold uppercase tracking-wider text-gray-500">
+              Terms &amp; Conditions
+            </h4>
+            <p className="whitespace-pre-wrap text-[8px] leading-snug text-gray-700">
+              {customField.trim()}
+            </p>
+          </div>
+        )}
+
         {/* Signature and footer sit at the bottom of the page */}
         <div className="!mt-auto">
           {/* Signature: needed on tax invoices, optional otherwise */}
-          {(isTaxInvoice || c.signatureUrl) && (
+          {c.showSignature && (isTaxInvoice || c.signatureUrl) && (
             <div data-pdf-keep className="flex justify-end pt-2">
               <div className="w-2/5 text-center text-[8px] text-gray-600">
                 <p>For {seller?.businessName || c.businessName}</p>
@@ -669,11 +680,13 @@ export function InvoicePreview({
     </>
   );
 
-  // A5 page. On screen, FitSheet shrinks it to the space available.
+  // Always laid out at A5 size: FitSheet shrinks it on screen, and the PDF and
+  // print enlarge it for A4.
   const page = (
     <div
       ref={invoiceRef}
-      className="box-border flex min-h-[210mm] w-[148mm] flex-col space-y-2 bg-white p-4 text-[11px] text-black shadow-md print:min-h-[98vh] print:w-full print:p-0 print:shadow-none"
+      data-paper={paper}
+      className="box-border flex min-h-[210mm] w-[148mm] flex-col space-y-2 bg-white p-6 text-[11px] text-black shadow-md print:shadow-none"
     >
       {sheet}
     </div>

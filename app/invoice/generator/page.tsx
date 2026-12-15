@@ -1031,12 +1031,12 @@ function InvoiceGeneratorContent() {
             <CollapsibleCard title="Terms and notes" open={termsOpen} onOpenChange={setTermsOpen}>
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="custom-field">Terms or extra details</Label>
+                  <Label htmlFor="custom-field">Terms &amp; Conditions</Label>
                   <Textarea
                     id="custom-field"
                     value={customField}
                     onChange={(e) => setCustomField(e.target.value)}
-                    placeholder="Payment terms or other details"
+                    placeholder="e.g. 50% advance. Late payments are charged 2% per month."
                   />
                 </div>
                 <div className="space-y-2">

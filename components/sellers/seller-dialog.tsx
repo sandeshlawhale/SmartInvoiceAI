@@ -264,7 +264,7 @@ export function SellerDialog({ onSuccess, initialName }: SellerDialogProps) {
                     </div>
 
                     <div className="space-y-2 border-t pt-4">
-                        <Label htmlFor="seller-terms">Terms or extra details</Label>
+                        <Label htmlFor="seller-terms">Terms &amp; Conditions</Label>
                         <Textarea
                             id="seller-terms"
                             rows={2}
