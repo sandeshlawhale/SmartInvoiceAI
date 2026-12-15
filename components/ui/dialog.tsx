@@ -41,8 +41,9 @@ const DialogContent = React.forwardRef<
       )}
       {...props}
     >
-      {/* The body scrolls; header and footer stay in view */}
-      <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto p-6">{children}</div>
+      {/* The body scrolls; header and footer stay in view. "relative" keeps hidden
+          form inputs inside it, so they can't stretch the dialog. */}
+      <div className="relative grid min-h-0 grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto p-6">{children}</div>
       <DialogPrimitive.Close className="absolute right-4 top-4 z-20 grid h-8 w-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none">
         <X className="h-4 w-4" />
         <span className="sr-only">Close</span>

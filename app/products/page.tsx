@@ -24,6 +24,7 @@ import {
 import { formatCurrency } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { Edit, Trash2 } from "lucide-react";
+import { cleanIncludes, formatDuration, parseDuration } from "@/lib/service-period";
 import type { Product } from "@/types";
 
 export default function ProductsPage() {
@@ -120,11 +121,25 @@ export default function ProductsPage() {
                       )}
                       {product.includes && product.includes.length > 0 && (
                         <p className="text-xs font-normal text-muted-foreground">
-                          Includes {product.includes.join(", ")}
+                          Includes{" "}
+                          {cleanIncludes(product.includes)
+                            .map(({ name, duration }) =>
+                              duration && !parseDuration(name)
+                                ? `${name} (${formatDuration(duration)})`
+                                : name
+                            )
+                            .join(", ")}
                         </p>
                       )}
                     </TableCell>
-                    <TableCell>{product.type === "service" ? "Service" : "Product"}</TableCell>
+                    <TableCell>
+                      {product.type === "service" ? "Service" : "Product"}
+                      {product.duration && (
+                        <p className="whitespace-nowrap text-xs text-muted-foreground">
+                          {formatDuration(product.duration)}
+                        </p>
+                      )}
+                    </TableCell>
                     <TableCell className="whitespace-nowrap text-right tabular-nums">
                       {formatCurrency(product.price)}
                       {product.unit && (

@@ -1,7 +1,8 @@
 import type { ISeller } from "@/models/Seller";
 import { TaxSettings, calculateLineTotal } from "@/lib/invoice-totals";
-import { cleanIncludes } from "@/lib/product-utils";
+import { resolveItemPeriods } from "@/lib/service-period";
 import { formatPhoneNumber } from "@/lib/utils";
+import type { Duration, IncludedEntry } from "@/types";
 
 export interface InvoiceItemInput {
   productId?: string;
@@ -12,11 +13,18 @@ export interface InvoiceItemInput {
   gst: number;
   hsnCode?: string;
   description?: string;
-  includes?: string[];
+  duration?: Duration;
+  startDate?: string;
+  includes?: IncludedEntry[];
 }
 
-/** Normalizes items from a request and recalculates each line total. */
-export function prepareItems(items: InvoiceItemInput[] = [], tax: TaxSettings = {}) {
+/** Normalizes items from a request and recalculates each line total and end date. */
+export function prepareItems(
+  items: InvoiceItemInput[] = [],
+  tax: TaxSettings = {},
+  invoiceDate: Date | string = new Date()
+) {
+  const invoiceDay = new Date(invoiceDate).toISOString().slice(0, 10);
   return items.map((item) => {
     const quantity = Number(item.quantity) || 0;
     const price = Number(item.price) || 0;
@@ -31,7 +39,7 @@ export function prepareItems(items: InvoiceItemInput[] = [], tax: TaxSettings = 
       total: calculateLineTotal({ quantity, price, gst }, tax),
       hsnCode: item.hsnCode || undefined,
       description: item.description || undefined,
-      includes: cleanIncludes(item.includes),
+      ...resolveItemPeriods(item, invoiceDay),
     };
   });
 }

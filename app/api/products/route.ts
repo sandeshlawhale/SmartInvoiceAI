@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import Product from "@/models/Product";
-import { cleanIncludes } from "@/lib/product-utils";
+import { cleanDuration, productIncludes } from "@/lib/service-period";
 import { isProductNameTaken } from "@/lib/sync-products";
 
 export async function GET(request: NextRequest) {
@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { name, price, gst, hsnCode, category, includes, type, description, unit } = body;
+    const { name, price, gst, hsnCode, category, includes, type, description, unit, duration } = body;
 
     if (!name?.trim() || price === undefined || gst === undefined) {
       return NextResponse.json(
@@ -77,7 +77,8 @@ export async function POST(request: NextRequest) {
       type,
       description,
       unit,
-      includes: cleanIncludes(includes),
+      duration: cleanDuration(duration),
+      includes: productIncludes(includes),
     });
 
     return NextResponse.json(product, { status: 201 });

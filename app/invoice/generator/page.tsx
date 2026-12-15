@@ -20,7 +20,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { cn, formatCurrency, formatPhoneNumber } from "@/lib/utils";
 import { ChevronRight, Plus, Trash2, Sparkles } from "lucide-react";
-import type { Customer, Product, InvoiceItem, Seller } from "@/types";
+import type { Customer, Duration, IncludedEntry, Product, InvoiceItem, Seller } from "@/types";
 import { CollapsibleCard } from "@/components/ui/collapsible-card";
 import { IconAction } from "@/components/ui/icon-action";
 import { PageIntro } from "@/components/layout/list-page";
@@ -30,9 +30,11 @@ import { CustomerDialog } from "@/components/customers/customer-dialog";
 import { ProductFormDialog } from "@/components/products/product-form-dialog";
 import { ProductNameInput } from "@/components/invoice/product-name-input";
 import { IncludedItems } from "@/components/invoice/included-items";
+import { PeriodFields } from "@/components/invoice/period-fields";
 import { calculateInvoiceTotals, calculateLineTotal } from "@/lib/invoice-totals";
 import { GST_STATE_LIST, GST_STATES, resolveGst } from "@/lib/gst";
-import { UNITS, cleanIncludes, normalizeName } from "@/lib/product-utils";
+import { UNITS, normalizeName } from "@/lib/product-utils";
+import { cleanIncludes, parseDuration, productIncludes, resolveItemPeriods, unlinkDefaultDates } from "@/lib/service-period";
 import { useModalStore } from "@/store/useModalStore";
 
 // Defined outside the component so the comboboxes don't refetch on every render
@@ -159,12 +161,13 @@ function InvoiceGeneratorContent() {
       if (res.ok) {
         const invoice = await res.json();
         setInvoiceNumber(invoice.invoiceNumber);
-        setInvoiceDate(new Date(invoice.invoiceDate).toISOString().split("T")[0]);
+        const invoiceDay = new Date(invoice.invoiceDate).toISOString().split("T")[0];
+        setInvoiceDate(invoiceDay);
         if (invoice.dueDate) setDueDate(new Date(invoice.dueDate).toISOString().split("T")[0]);
         setNotes(invoice.notes || "");
         setCustomField(invoice.customField || "");
         setStatus(invoice.status || "draft");
-        setItems(invoice.items);
+        setItems(invoice.items.map((item: InvoiceItem) => unlinkDefaultDates(item, invoiceDay)));
         setDiscountName(invoice.discountName || "");
         setDiscountDescription(invoice.discountDescription || "");
         setDiscountType(invoice.discountType || "flat");
@@ -297,7 +300,10 @@ function InvoiceGeneratorContent() {
     ]);
   };
 
-  const updateItem = (index: number, field: keyof InvoiceItem, value: string | number | string[]) => {
+  const patchItem = (index: number, changes: Partial<InvoiceItem>) =>
+    setItems(items.map((item, i) => (i === index ? { ...item, ...changes } : item)));
+
+  const updateItem = (index: number, field: keyof InvoiceItem, value: string | number) => {
     const newItems = [...items];
     newItems[index] = { ...newItems[index], [field]: value };
 
@@ -326,7 +332,9 @@ function InvoiceGeneratorContent() {
       hsnCode: product.hsnCode,
       unit: product.unit,
       description: product.description || "",
-      includes: [...(product.includes || [])],
+      duration: product.duration,
+      startDate: undefined,
+      includes: productIncludes(product.includes),
     };
     newItems[index].total = calculateLineTotal(newItems[index]);
     setItems(newItems);
@@ -336,21 +344,23 @@ function InvoiceGeneratorContent() {
     if (!newProduct) return;
     setProducts((prev) => [product, ...prev]);
     if (newProduct.asIncluded) {
-      updateItem(newProduct.index, "includes", [
-        ...(items[newProduct.index].includes || []),
-        product.name,
-      ]);
+      patchItem(newProduct.index, {
+        includes: [
+          ...(items[newProduct.index].includes || []),
+          { name: product.name, duration: product.duration },
+        ],
+      });
     } else {
       handleProductSelect(newProduct.index, product);
     }
   };
 
-  const saveIncludesToProduct = async (product: Product, includes: string[] | undefined) => {
+  const saveIncludesToProduct = async (product: Product, includes: IncludedEntry[] | undefined) => {
     try {
       const res = await fetch(`/api/products/${product._id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ includes: cleanIncludes(includes) }),
+        body: JSON.stringify({ includes }),
       });
       if (!res.ok) throw new Error("Failed to update product");
       const updated: Product = await res.json();
@@ -412,7 +422,7 @@ function InvoiceGeneratorContent() {
       // Fill products
       if (data.products && data.products.length > 0) {
         setItems(
-          data.products.map((product: { name: string; quantity?: number; price?: number; gst?: number; hsnCode?: string; unit?: string; description?: string; includes?: string[] }) => ({
+          data.products.map((product: { name: string; quantity?: number; price?: number; gst?: number; hsnCode?: string; unit?: string; description?: string; duration?: Duration; includes?: IncludedEntry[] }) => ({
             name: product.name,
             quantity: product.quantity || 1,
             price: product.price || 0,
@@ -420,6 +430,7 @@ function InvoiceGeneratorContent() {
             hsnCode: product.hsnCode || "",
             unit: product.unit || "",
             description: product.description || "",
+            duration: product.duration,
             includes: product.includes || [],
             total: calculateLineTotal({
               quantity: product.quantity || 1,
@@ -578,7 +589,7 @@ function InvoiceGeneratorContent() {
     const taxed = { ...item, gst: isRegistered ? item.gst : 0 };
     return {
       ...taxed,
-      includes: cleanIncludes(item.includes),
+      ...resolveItemPeriods(item, invoiceDate),
       total: calculateLineTotal(taxed, gst),
     };
   });
@@ -806,7 +817,11 @@ function InvoiceGeneratorContent() {
                 {items.map((item, index) => {
                   const product = findProduct(item.name);
                   const openProductForm = (name: string) =>
-                    setNewProduct({ index, asIncluded: false, initial: { ...item, name } });
+                    setNewProduct({
+                      index,
+                      asIncluded: false,
+                      initial: { ...item, name, duration: item.duration || parseDuration(name) },
+                    });
                   const includedCount = cleanIncludes(item.includes).length;
                   return (
                     <div key={index} className="space-y-3 rounded-lg border p-4">
@@ -911,6 +926,14 @@ function InvoiceGeneratorContent() {
                         />
                       </div>
 
+                      <PeriodFields
+                        name={item.name}
+                        duration={item.duration}
+                        startDate={item.startDate}
+                        defaultStart={invoiceDate}
+                        onChange={(period) => patchItem(index, period)}
+                      />
+
                       <details className="group">
                         <summary className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1.5 rounded text-[13px] font-medium max-lg:min-h-11 [&::-webkit-details-marker]:hidden">
                           <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-90" />
@@ -922,14 +945,15 @@ function InvoiceGeneratorContent() {
                             value={item.includes || []}
                             products={products}
                             packageItems={product && (product.includes || [])}
+                            defaultStart={(item.duration && item.startDate) || invoiceDate}
                             onCreateProduct={(name) =>
                               setNewProduct({
                                 index,
                                 asIncluded: true,
-                                initial: { name, gst: item.gst },
+                                initial: { name, gst: item.gst, duration: parseDuration(name) },
                               })
                             }
-                            onChange={(includes) => updateItem(index, "includes", includes)}
+                            onChange={(includes) => patchItem(index, { includes })}
                             onSaveToProduct={() =>
                               product && saveIncludesToProduct(product, item.includes)
                             }

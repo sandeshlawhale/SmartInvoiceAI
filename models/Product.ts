@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
+import type { Duration, IncludedEntry } from "@/types";
 
 export interface IProduct extends Document {
   userId: mongoose.Types.ObjectId;
@@ -10,10 +11,19 @@ export interface IProduct extends Document {
   description?: string;
   unit?: string;
   category?: string;
-  includes?: string[];
+  duration?: Duration;
+  includes?: IncludedEntry[];
   createdAt: Date;
   updatedAt: Date;
 }
+
+export const DurationSchema: Schema = new Schema(
+  {
+    value: { type: Number, required: true, min: 1 },
+    unit: { type: String, enum: ["day", "month", "year"], required: true },
+  },
+  { _id: false }
+);
 
 const ProductSchema: Schema = new Schema(
   {
@@ -60,8 +70,12 @@ const ProductSchema: Schema = new Schema(
       type: String,
       trim: true,
     },
+    duration: {
+      type: DurationSchema,
+    },
+    // Plain text, or { name, duration }
     includes: {
-      type: [String],
+      type: [Schema.Types.Mixed],
       default: [],
     },
   },

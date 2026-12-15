@@ -144,7 +144,7 @@ export function CustomerDialog({ onSuccess, initialName }: CustomerDialogProps) 
 
     return (
         <Dialog open={isCustomerModalOpen} onOpenChange={(open) => !open && onCloseCustomerModal()}>
-            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogContent className="max-w-2xl">
                 <DialogHeader>
                     <DialogTitle>
                         {editingCustomer ? "Edit Customer" : "Add New Customer"}

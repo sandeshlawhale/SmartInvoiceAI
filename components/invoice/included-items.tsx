@@ -5,25 +5,30 @@ import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ProductNameInput } from "@/components/invoice/product-name-input";
-import { cleanIncludes, normalizeName } from "@/lib/product-utils";
-import type { Product } from "@/types";
+import { PeriodFields } from "@/components/invoice/period-fields";
+import { normalizeName } from "@/lib/product-utils";
+import { parseDuration, productIncludes, toIncludedItem } from "@/lib/service-period";
+import type { Duration, IncludedEntry, IncludedItem, Product } from "@/types";
 
 interface IncludedItemsProps {
   /** Name of the item that includes these, so it is not suggested to itself */
   itemName: string;
-  value: string[];
+  value: IncludedEntry[];
   products: Product[];
-  onChange: (includes: string[]) => void;
+  onChange: (includes: IncludedItem[]) => void;
   /** Opens the product form; the new product should then be added to the list */
   onCreateProduct?: (name: string) => void;
   /** Invoice rows only: what the saved product includes, so entries can be unticked */
-  packageItems?: string[];
+  packageItems?: IncludedEntry[];
+  /** Invoice rows only: the day included services start, unless changed */
+  defaultStart?: string;
   onSaveToProduct?: () => void;
 }
 
 /**
  * What comes along with an item at no separate price, e.g. "6 months
  * maintenance" with a website. Suggests the other products; free text works too.
+ * Services can have a duration, and on invoices a start date.
  */
 export function IncludedItems({
   itemName,
@@ -32,62 +37,80 @@ export function IncludedItems({
   onChange,
   onCreateProduct,
   packageItems,
+  defaultStart,
   onSaveToProduct,
 }: IncludedItemsProps) {
   const [draft, setDraft] = useState("");
 
-  const used = new Set([itemName, ...value].map(normalizeName));
-  const unticked = (packageItems || []).filter((entry) => !value.includes(entry));
+  const entries = value.map(toIncludedItem);
+  const inPackage = productIncludes(packageItems);
+  const names = new Set(entries.map((entry) => normalizeName(entry.name)));
+  const used = new Set([normalizeName(itemName), ...Array.from(names)]);
+  const unticked = inPackage.filter((entry) => !names.has(normalizeName(entry.name)));
   const differs =
     packageItems !== undefined &&
-    JSON.stringify(cleanIncludes(value)) !== JSON.stringify(packageItems);
+    JSON.stringify(productIncludes(value)) !== JSON.stringify(inPackage);
 
-  const add = (entry: string) => {
+  const add = (text: string, duration?: Duration) => {
     setDraft("");
-    if (entry.trim() && !used.has(normalizeName(entry))) onChange([...value, entry.trim()]);
+    const name = text.trim();
+    if (!name || used.has(normalizeName(name))) return;
+    onChange([...entries, { name, duration: duration || parseDuration(name) }]);
   };
+  const update = (index: number, changes: Partial<IncludedItem>) =>
+    onChange(entries.map((entry, i) => (i === index ? { ...entry, ...changes } : entry)));
+  const remove = (index: number) => onChange(entries.filter((_, i) => i !== index));
 
   return (
     <div className="space-y-2">
-      {value.map((entry, index) => (
-        <div key={index} className="flex items-center gap-2">
-          {packageItems && (
-            <input
-              type="checkbox"
-              checked
-              onChange={() => onChange(value.filter((_, i) => i !== index))}
-              aria-label={`Remove ${entry || "included item"}`}
-              className="h-4 w-4 shrink-0 accent-primary"
+      {entries.map((entry, index) => (
+        <div key={index} className="space-y-2">
+          <div className="flex items-center gap-2">
+            {packageItems && (
+              <input
+                type="checkbox"
+                checked
+                onChange={() => remove(index)}
+                aria-label={`Remove ${entry.name || "included item"}`}
+                className="h-4 w-4 shrink-0 accent-primary"
+              />
+            )}
+            <Input
+              value={entry.name}
+              onChange={(e) => update(index, { name: e.target.value })}
+              aria-label="Included item"
             />
-          )}
-          <Input
-            value={entry}
-            onChange={(e) => onChange(value.map((v, i) => (i === index ? e.target.value : v)))}
-            aria-label="Included item"
+            {!packageItems && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="shrink-0"
+                aria-label={`Remove ${entry.name || "included item"}`}
+                onClick={() => remove(index)}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
+          <PeriodFields
+            name={entry.name}
+            duration={entry.duration}
+            startDate={entry.startDate}
+            defaultStart={defaultStart}
+            onChange={(period) => update(index, period)}
           />
-          {!packageItems && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="shrink-0"
-              aria-label={`Remove ${entry || "included item"}`}
-              onClick={() => onChange(value.filter((_, i) => i !== index))}
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          )}
         </div>
       ))}
       {unticked.map((entry) => (
-        <label key={entry} className="flex h-8 cursor-pointer items-center gap-2">
+        <label key={entry.name} className="flex h-8 cursor-pointer items-center gap-2">
           <input
             type="checkbox"
             checked={false}
-            onChange={() => onChange([...value, entry])}
+            onChange={() => onChange([...entries, entry])}
             className="h-4 w-4 shrink-0 accent-primary"
           />
-          <span className="text-sm text-muted-foreground line-through">{entry}</span>
+          <span className="text-sm text-muted-foreground line-through">{entry.name}</span>
         </label>
       ))}
       <ProductNameInput
@@ -96,7 +119,7 @@ export function IncludedItems({
         value={draft}
         products={products.filter((p) => !used.has(normalizeName(p.name)))}
         onChange={setDraft}
-        onSelect={(product) => add(product.name)}
+        onSelect={(product) => add(product.name, product.duration)}
         onCreate={
           onCreateProduct && !used.has(normalizeName(draft))
             ? (name) => {

@@ -11,11 +11,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { DurationInput } from "@/components/forms/duration-input";
 import { TextField } from "@/components/forms/text-field";
 import { IncludedItems } from "@/components/invoice/included-items";
 import { useToast } from "@/hooks/use-toast";
-import { UNITS, cleanIncludes } from "@/lib/product-utils";
-import type { Product } from "@/types";
+import { UNITS } from "@/lib/product-utils";
+import { cleanDuration, parseDuration, productIncludes } from "@/lib/service-period";
+import type { Duration, IncludedEntry, Product } from "@/types";
 
 interface ProductFormProps {
   onClose: () => void;
@@ -36,7 +38,7 @@ interface ProductFormProps {
 export function ProductFormDialog({ open, ...props }: ProductFormProps & { open: boolean }) {
   return (
     <Dialog open={open} onOpenChange={(isOpen) => !isOpen && props.onClose()}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-2xl">
         <ProductForm {...props} />
       </DialogContent>
     </Dialog>
@@ -57,9 +59,10 @@ function ProductForm({
   const start = product || initial || {};
   const [saving, setSaving] = useState(false);
   const [newIncluded, setNewIncluded] = useState<string | null>(null);
-  const [includes, setIncludes] = useState<string[]>(start.includes || []);
+  const [includes, setIncludes] = useState<IncludedEntry[]>(productIncludes(start.includes));
+  const [duration, setDuration] = useState<Duration | undefined>(start.duration);
   const [form, setForm] = useState({
-    type: start.type || "product",
+    type: start.type || (start.duration ? "service" : "product"),
     name: start.name || "",
     description: start.description || "",
     price: start.price ? String(start.price) : product ? "0" : "",
@@ -87,7 +90,8 @@ function ProductForm({
           ...form,
           price: Number(form.price),
           gst: Number(form.gst) || 0,
-          includes: cleanIncludes(includes),
+          duration: (isService && cleanDuration(duration)) || null,
+          includes,
         }),
       });
       const data = await response.json();
@@ -191,6 +195,23 @@ function ProductForm({
             placeholder={isService ? "e.g. 998314" : "e.g. 9403"}
           />
         </div>
+        {isService && (
+          <div className="space-y-2">
+            <Label htmlFor="product-duration">Duration (optional)</Label>
+            <div className="max-w-[260px]">
+              <DurationInput
+                id="product-duration"
+                label="Duration (optional)"
+                value={duration}
+                onChange={setDuration}
+              />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              For services that run for a fixed time, like 6 months of maintenance. Invoices then
+              show the start and end date.
+            </p>
+          </div>
+        )}
         <TextField
           label="Category"
           value={form.category}
@@ -228,11 +249,16 @@ function ProductForm({
         <ProductFormDialog
           open={newIncluded !== null}
           onClose={() => setNewIncluded(null)}
-          initial={{ name: newIncluded || "", type: form.type, gst: Number(form.gst) || 0 }}
+          initial={{
+            name: newIncluded || "",
+            type: form.type,
+            gst: Number(form.gst) || 0,
+            duration: parseDuration(newIncluded || ""),
+          }}
           products={products}
           canCreateIncluded={false}
           onSaved={(created) => {
-            setIncludes((prev) => [...prev, created.name]);
+            setIncludes((prev) => [...prev, { name: created.name, duration: created.duration }]);
             onExtraCreated?.(created);
           }}
         />

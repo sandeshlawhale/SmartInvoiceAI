@@ -118,7 +118,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: numberError }, { status: 400 });
     }
 
-    const items = prepareItems(body.items, tax);
+    const items = prepareItems(body.items, tax, body.invoiceDate || undefined);
     const { subtotal, totalGst, grandTotal } = calculateInvoiceTotals(
       items,
       body.discountType,

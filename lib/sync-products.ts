@@ -1,5 +1,7 @@
 import Product from "@/models/Product";
-import { cleanIncludes, normalizeName } from "@/lib/product-utils";
+import { normalizeName } from "@/lib/product-utils";
+import { productIncludes } from "@/lib/service-period";
+import type { Duration, IncludedEntry } from "@/types";
 
 interface SyncItem {
   name: string;
@@ -8,7 +10,8 @@ interface SyncItem {
   hsnCode?: string;
   unit?: string;
   description?: string;
-  includes?: string[];
+  duration?: Duration;
+  includes?: IncludedEntry[];
 }
 
 /** Invoices find products by name, so a user can't have two with the same name. */
@@ -50,10 +53,11 @@ export async function addMissingProducts(userId: string, items: SyncItem[]): Pro
         gst: item.gst,
         hsnCode: item.hsnCode || undefined,
         // Codes for services (SAC) start with 99
-        type: item.hsnCode?.startsWith("99") ? "service" : "product",
+        type: item.duration || item.hsnCode?.startsWith("99") ? "service" : "product",
         unit: item.unit,
         description: item.description,
-        includes: cleanIncludes(item.includes),
+        duration: item.duration,
+        includes: productIncludes(item.includes),
       }))
     );
     return created.map((product) => product.name);

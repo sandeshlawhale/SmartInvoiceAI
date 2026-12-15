@@ -1,4 +1,6 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
+import { DurationSchema } from "@/models/Product";
+import type { Duration, IncludedEntry } from "@/types";
 
 export interface IInvoiceItem {
   productId?: mongoose.Types.ObjectId;
@@ -10,7 +12,10 @@ export interface IInvoiceItem {
   total: number;
   hsnCode?: string;
   description?: string;
-  includes?: string[];
+  duration?: Duration;
+  startDate?: string;
+  endDate?: string;
+  includes?: IncludedEntry[];
 }
 
 export interface IInvoice extends Document {
@@ -106,8 +111,19 @@ const InvoiceItemSchema: Schema = new Schema(
     description: {
       type: String,
     },
+    // Service period, as YYYY-MM-DD days
+    duration: {
+      type: DurationSchema,
+    },
+    startDate: {
+      type: String,
+    },
+    endDate: {
+      type: String,
+    },
+    // Plain text, or { name, duration, startDate, endDate }
     includes: {
-      type: [String],
+      type: [Schema.Types.Mixed],
       default: undefined,
     },
   },

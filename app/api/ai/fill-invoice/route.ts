@@ -5,7 +5,9 @@ import { getGeminiModel } from "@/lib/gemini";
 import { connectDB } from "@/lib/db";
 import Customer from "@/models/Customer";
 import Product from "@/models/Product";
-import { cleanIncludes, normalizeName } from "@/lib/product-utils";
+import { normalizeName } from "@/lib/product-utils";
+import { cleanDuration, cleanIncludes, parseDuration } from "@/lib/service-period";
+import type { Duration, IncludedEntry } from "@/types";
 
 export async function POST(request: NextRequest) {
   try {
@@ -32,7 +34,7 @@ export async function POST(request: NextRequest) {
       "name email phone address gstin"
     );
     const products = await Product.find({ userId: session.user.id }).select(
-      "name price gst hsnCode unit description includes"
+      "name price gst hsnCode unit description duration includes"
     );
 
     const systemPrompt = `You are an AI assistant that extracts structured invoice data from unstructured text.
@@ -48,6 +50,7 @@ Available products: ${JSON.stringify(products)}
 If a customer name matches an existing customer, use their details and return that customer's _id as customerId. Otherwise, set needsNewCustomer: true and customerId: null.
 If a product name matches an existing product, use its price and GST. Otherwise, extract from text.
 Things that come along with a product at no separate price (for example "website for 25000 with 6 months maintenance") go in that product's "includes" list. If something has its own price, make it a separate product.
+If a product is a service sold for a period (for example "maintenance for 6 months"), set its "duration". Keep the period of included things in their text, for example "6 months maintenance".
 
 Return ONLY valid JSON in this exact format:
 {
@@ -68,6 +71,7 @@ Return ONLY valid JSON in this exact format:
       "price": number,
       "gst": number,
       "hsnCode": "string or null",
+      "duration": { "value": number, "unit": "day" | "month" | "year" } or null,
       "includes": ["string"]
     }
   ],
@@ -104,11 +108,19 @@ Return ONLY valid JSON in this exact format:
 
     // Match products with existing products
     if (parsedData.products) {
-      parsedData.products = parsedData.products.map((product: { name: string; price: number; gst: number; hsnCode?: string; unit?: string; includes?: string[] }) => {
+      parsedData.products = parsedData.products.map((product: { name: string; price: number; gst: number; hsnCode?: string; unit?: string; duration?: Duration; includes?: IncludedEntry[] }) => {
         const matchingProduct = products.find(
           (p) => normalizeName(p.name) === normalizeName(product.name)
         );
-        const includes = cleanIncludes(product.includes);
+        const duration = cleanDuration(product.duration);
+        const known = cleanIncludes(matchingProduct?.includes);
+        const includes = cleanIncludes(product.includes).map((entry) => ({
+          name: entry.name,
+          duration:
+            known.find((k) => normalizeName(k.name) === normalizeName(entry.name))?.duration ||
+            products.find((p) => normalizeName(p.name) === normalizeName(entry.name))?.duration ||
+            parseDuration(entry.name),
+        }));
         if (matchingProduct) {
           return {
             ...product,
@@ -117,10 +129,11 @@ Return ONLY valid JSON in this exact format:
             hsnCode: product.hsnCode || matchingProduct.hsnCode || null,
             unit: product.unit || matchingProduct.unit,
             description: matchingProduct.description,
-            includes: includes.length > 0 ? includes : matchingProduct.includes || [],
+            duration: duration || matchingProduct.duration,
+            includes: includes.length > 0 ? includes : known,
           };
         }
-        return { ...product, includes };
+        return { ...product, duration, includes };
       });
     }
 

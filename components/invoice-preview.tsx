@@ -5,6 +5,8 @@ import { Download, Printer } from "lucide-react";
 import { useReactToPrint } from "react-to-print";
 import { useRef } from "react";
 import { GST_STATES, TaxType, localTaxName } from "@/lib/gst";
+import { formatDuration, formatPeriod, toIncludedItem } from "@/lib/service-period";
+import type { Duration, IncludedEntry } from "@/types";
 import { IconAction } from "@/components/ui/icon-action";
 import { FitSheet } from "@/components/invoice/fit-sheet";
 import { PreviewDesk } from "@/components/invoice/preview-desk";
@@ -18,7 +20,10 @@ interface InvoiceItem {
   total: number;
   hsnCode?: string;
   description?: string;
-  includes?: string[];
+  duration?: Duration;
+  startDate?: string;
+  endDate?: string;
+  includes?: IncludedEntry[];
 }
 
 export interface InvoiceCustomizationData {
@@ -546,10 +551,20 @@ export function InvoicePreview({
                         {item.description}
                       </p>
                     )}
+                    {item.duration && item.startDate && item.endDate && (
+                      <p className="mt-0.5 text-[8px] text-gray-600">
+                        Service period: {formatPeriod(item.startDate, item.endDate)} (
+                        {formatDuration(item.duration)})
+                      </p>
+                    )}
                     {item.includes && item.includes.length > 0 && (
                       <ul className="mt-0.5 text-[8px] text-gray-600 leading-snug">
-                        {item.includes.map((entry, i) => (
-                          <li key={i}>• {entry}</li>
+                        {item.includes.map(toIncludedItem).map((entry, i) => (
+                          <li key={i}>
+                            • {entry.name}
+                            {entry.startDate && entry.endDate &&
+                              `: ${formatPeriod(entry.startDate, entry.endDate)}`}
+                          </li>
                         ))}
                       </ul>
                     )}

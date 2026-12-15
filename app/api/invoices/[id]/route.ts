@@ -125,7 +125,7 @@ export async function PUT(
         reverseCharge: body.reverseCharge ?? invoice.reverseCharge,
       }
     );
-    const items = body.items ? prepareItems(body.items, tax) : null;
+    const items = body.items ? prepareItems(body.items, tax, invoice.invoiceDate) : null;
     if (items) {
       if (!tax.taxType) {
         return NextResponse.json(

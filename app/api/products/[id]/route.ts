@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import Product from "@/models/Product";
-import { cleanIncludes } from "@/lib/product-utils";
+import { cleanDuration, productIncludes } from "@/lib/service-period";
 import { isProductNameTaken } from "@/lib/sync-products";
 
 export async function GET(
@@ -51,7 +51,7 @@ export async function PUT(
     }
 
     const body = await request.json();
-    const { name, price, gst, hsnCode, category, includes, type, description, unit } = body;
+    const { name, price, gst, hsnCode, category, includes, type, description, unit, duration } = body;
 
     // Only update the fields that were sent
     const updates: Record<string, unknown> = {};
@@ -63,7 +63,8 @@ export async function PUT(
     if (type !== undefined) updates.type = type;
     if (description !== undefined) updates.description = description;
     if (unit !== undefined) updates.unit = unit;
-    if (includes !== undefined) updates.includes = cleanIncludes(includes);
+    if (duration !== undefined) updates.duration = cleanDuration(duration) || null;
+    if (includes !== undefined) updates.includes = productIncludes(includes);
 
     await connectDB();
 

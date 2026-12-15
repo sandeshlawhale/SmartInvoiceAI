@@ -14,6 +14,24 @@ export interface Customer {
   updatedAt?: string;
 }
 
+/** How long a service runs */
+export interface Duration {
+  value: number;
+  unit: "day" | "month" | "year";
+}
+
+/** Something that comes along with a product. The dates are only set on invoices. */
+export interface IncludedItem {
+  name: string;
+  duration?: Duration;
+  /** YYYY-MM-DD */
+  startDate?: string;
+  endDate?: string;
+}
+
+/** Lists saved before durations were added hold plain text */
+export type IncludedEntry = string | IncludedItem;
+
 export interface Product {
   _id?: string;
   userId: string;
@@ -25,7 +43,9 @@ export interface Product {
   description?: string;
   unit?: string;
   category?: string;
-  includes?: string[];
+  /** Services only */
+  duration?: Duration;
+  includes?: IncludedEntry[];
   createdAt?: string;
   updatedAt?: string;
 }
@@ -40,7 +60,11 @@ export interface InvoiceItem {
   total: number;
   hsnCode?: string;
   description?: string;
-  includes?: string[];
+  /** Service period; dates are YYYY-MM-DD */
+  duration?: Duration;
+  startDate?: string;
+  endDate?: string;
+  includes?: IncludedEntry[];
 }
 
 export interface Invoice {
