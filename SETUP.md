@@ -85,7 +85,7 @@
 
 ✅ **Authentication**
 - User registration and login
-- NextAuth with credentials provider
+- NextAuth with email/password and Google sign-in
 - Protected routes
 
 ✅ **Invoice Management**

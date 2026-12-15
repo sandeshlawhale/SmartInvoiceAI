@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { GoogleSignInButton } from "@/components/google-sign-in-button";
 import { useToast } from "@/hooks/use-toast";
 
 const registerSchema = z.object({
@@ -139,6 +140,7 @@ export default function RegisterPage() {
               {isLoading ? "Creating account..." : "Register"}
             </Button>
           </form>
+          <GoogleSignInButton />
           <div className="mt-4 text-center text-sm">
             <span className="text-muted-foreground">Already have an account? </span>
             <Link href="/login" className="text-primary hover:underline">

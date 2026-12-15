@@ -3,7 +3,9 @@ import mongoose, { Schema, Document, Model } from "mongoose";
 export interface IUser extends Document {
   name: string;
   email: string;
-  password: string;
+  /** Missing for accounts created with Google. */
+  password?: string;
+  googleId?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -24,7 +26,11 @@ const UserSchema: Schema = new Schema(
     },
     password: {
       type: String,
-      required: true,
+    },
+    googleId: {
+      type: String,
+      unique: true,
+      sparse: true,
     },
   },
   {

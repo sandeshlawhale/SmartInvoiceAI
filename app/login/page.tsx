@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { GoogleSignInButton } from "@/components/google-sign-in-button";
 import { useToast } from "@/hooks/use-toast";
 
 const loginSchema = z.object({
@@ -22,6 +23,7 @@ type LoginFormData = z.infer<typeof loginSchema>;
 
 export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
   const router = useRouter();
   const { toast } = useToast();
 
@@ -32,6 +34,13 @@ export default function LoginPage() {
   } = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
   });
+
+  // Auth.js sends failed Google sign-ins back here with ?error=
+  useEffect(() => {
+    setAuthError(new URLSearchParams(window.location.search).get("error"));
+  }, []);
+
+  const needsLinking = authError === "OAuthAccountNotLinked";
 
   const onSubmit = async (data: LoginFormData) => {
     setIsLoading(true);
@@ -48,6 +57,9 @@ export default function LoginPage() {
           description: "Invalid email or password",
           variant: "destructive",
         });
+      } else if (needsLinking) {
+        // The password proved ownership, so Google can now be connected
+        await signIn("google", { callbackUrl: "/dashboard" });
       } else {
         router.push("/dashboard");
         router.refresh();
@@ -71,6 +83,13 @@ export default function LoginPage() {
           <CardDescription>Enter your credentials to access your account</CardDescription>
         </CardHeader>
         <CardContent>
+          {authError && (
+            <p role="alert" className="mb-4 rounded-md border border-destructive bg-destructive/10 p-3 text-sm">
+              {needsLinking
+                ? "An account with this email already exists. Log in with your password to connect Google."
+                : "Sign-in failed. Please try again."}
+            </p>
+          )}
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
@@ -100,6 +119,7 @@ export default function LoginPage() {
               {isLoading ? "Logging in..." : "Login"}
             </Button>
           </form>
+          <GoogleSignInButton />
           <div className="mt-4 text-center text-sm">
             <span className="text-muted-foreground">Don&apos;t have an account? </span>
             <Link href="/register" className="text-primary hover:underline">
