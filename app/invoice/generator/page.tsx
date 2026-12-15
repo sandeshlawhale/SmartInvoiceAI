@@ -656,36 +656,6 @@ function InvoiceGeneratorContent() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="min-w-0 space-y-2">
-                    <Label>Seller</Label>
-                    <AsyncCombobox
-                      label="Seller"
-                      fetcher={searchSellers}
-                      value={selectedSellerId}
-                      onSelect={handleSellerSelect}
-                      selectedLabel={selectedSeller?.businessName}
-                      onCreate={(query) => {
-                        setNewSellerName(query);
-                        onOpenSellerModal();
-                      }}
-                      placeholder="Select or add seller..."
-                    />
-                  </div>
-                  <div className="min-w-0 space-y-2">
-                    <Label>Customer</Label>
-                    <AsyncCombobox
-                      label="Customer"
-                      fetcher={searchCustomers}
-                      value={selectedCustomerId}
-                      selectedLabel={selectedCustomer?.name}
-                      onSelect={handleCustomerSelect}
-                      onCreate={(query) => {
-                        setNewCustomerName(query);
-                        onOpenCustomerModal();
-                      }}
-                      placeholder="Select or add customer..."
-                    />
-                  </div>
                   <div className="space-y-2">
                     <Label htmlFor="invoice-number">Invoice Number</Label>
                     <Input
@@ -719,6 +689,36 @@ function InvoiceGeneratorContent() {
                       </SelectContent>
                     </Select>
                   </div>
+                  <div className="min-w-0 space-y-2">
+                    <Label>Seller</Label>
+                    <AsyncCombobox
+                      label="Seller"
+                      fetcher={searchSellers}
+                      value={selectedSellerId}
+                      onSelect={handleSellerSelect}
+                      selectedLabel={selectedSeller?.businessName}
+                      onCreate={(query) => {
+                        setNewSellerName(query);
+                        onOpenSellerModal();
+                      }}
+                      placeholder="Select or add seller..."
+                    />
+                  </div>
+                  <div className="min-w-0 space-y-2">
+                    <Label>Customer</Label>
+                    <AsyncCombobox
+                      label="Customer"
+                      fetcher={searchCustomers}
+                      value={selectedCustomerId}
+                      selectedLabel={selectedCustomer?.name}
+                      onSelect={handleCustomerSelect}
+                      onCreate={(query) => {
+                        setNewCustomerName(query);
+                        onOpenCustomerModal();
+                      }}
+                      placeholder="Select or add customer..."
+                    />
+                  </div>
                   <div className="space-y-2">
                     <Label htmlFor="invoice-date">Invoice Date</Label>
                     <Input
@@ -729,13 +729,17 @@ function InvoiceGeneratorContent() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="due-date">Due Date</Label>
+                    <Label htmlFor="due-date">Due Date (Optional)</Label>
                     <Input
                       id="due-date"
                       type="date"
                       value={dueDate}
                       onChange={(e) => setDueDate(e.target.value)}
+                      aria-describedby="due-date-hint"
                     />
+                    <p id="due-date-hint" className="text-xs text-muted-foreground">
+                      The last day for the customer to pay.
+                    </p>
                   </div>
                 </div>
 

@@ -5,6 +5,7 @@ export interface IInvoiceCustomization extends Document {
   logoUrl?: string;
   signatureUrl?: string;
   businessName: string;
+  businessNameChosen?: boolean;
   tagline?: string;
   primaryColor: string;
   headerLayout: string;
@@ -47,8 +48,13 @@ const InvoiceCustomizationSchema: Schema = new Schema(
     },
     businessName: {
       type: String,
-      required: true,
-      default: "Smart Invoice AI",
+      default: "", // empty: invoices show the seller's name
+    },
+    // Older records got the account name as businessName without the user
+    // choosing it. Set once the user has saved from the Customize page.
+    businessNameChosen: {
+      type: Boolean,
+      default: false,
     },
     tagline: {
       type: String,

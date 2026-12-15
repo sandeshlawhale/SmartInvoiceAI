@@ -1,11 +1,12 @@
 "use client";
 
-import { formatCurrency, formatDate, cn } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/utils";
 import { Download, Printer } from "lucide-react";
 import { useReactToPrint } from "react-to-print";
 import { useRef } from "react";
 import { GST_STATES, TaxType, localTaxName } from "@/lib/gst";
 import { IconAction } from "@/components/ui/icon-action";
+import { FitSheet } from "@/components/invoice/fit-sheet";
 import { PreviewDesk } from "@/components/invoice/preview-desk";
 
 interface InvoiceItem {
@@ -91,8 +92,8 @@ interface InvoicePreviewProps {
   placeOfSupply?: string;
   reverseCharge?: boolean;
   customization?: InvoiceCustomizationData;
+  /** Off: only the bare sheet, for PDFs and for showing it inside a FitSheet */
   showActions?: boolean;
-  className?: string;
 }
 
 const getInitials = (name: string) => {
@@ -125,7 +126,6 @@ export function InvoicePreview({
   reverseCharge,
   customization,
   showActions = true,
-  className,
 }: InvoicePreviewProps) {
   const invoiceRef = useRef<HTMLDivElement>(null);
 
@@ -137,6 +137,7 @@ export function InvoicePreview({
       }
       @media print {
         body {
+          background: #fff !important;
           -webkit-print-color-adjust: exact;
           print-color-adjust: exact;
         }
@@ -220,9 +221,12 @@ export function InvoicePreview({
     tagline: "",
   };
 
-  const c = customization
-    ? { ...defaultCustomization, ...customization }
-    : defaultCustomization;
+  const c = {
+    ...defaultCustomization,
+    ...customization,
+    // Without a name of its own, the header uses the seller's
+    businessName: customization?.businessName?.trim() || defaultCustomization.businessName,
+  };
 
   const renderHeader = () => {
     const logoNode = c.showLogo && (
@@ -249,7 +253,7 @@ export function InvoicePreview({
     );
 
     const titleNode = (
-      <div className="text-right">
+      <div className="shrink-0 whitespace-nowrap text-right">
         <h1
           className="text-base font-extrabold tracking-wider uppercase"
           style={{ color: c.primaryColor }}
@@ -273,7 +277,7 @@ export function InvoicePreview({
     if (c.headerLayout === "layout2") {
       // Layout 2: Business Name, INVOICE (No logo)
       return (
-        <div className="flex justify-between items-start border-b pb-1">
+        <div className="flex justify-between items-start gap-4 border-b border-gray-200 pb-1">
           <div>
             {c.showBusinessName && (
               <h2 className="text-sm font-bold text-gray-900 uppercase tracking-wide">
@@ -292,8 +296,8 @@ export function InvoicePreview({
     if (c.headerLayout === "layout3") {
       // Layout 3: Logo, Business Name, Tagline, INVOICE
       return (
-        <div className="flex flex-col border-b pb-1.5 space-y-1">
-          <div className="flex justify-between items-start">
+        <div className="flex flex-col border-b border-gray-200 pb-1.5 space-y-1">
+          <div className="flex justify-between items-start gap-4">
             <div className="space-y-1">
               {logoNode}
               <div>
@@ -315,7 +319,7 @@ export function InvoicePreview({
 
     // Default Layout 1: Logo on Left, Business Name & INVOICE on Right
     return (
-      <div className="flex justify-between items-start border-b pb-1">
+      <div className="flex justify-between items-start gap-4 border-b border-gray-200 pb-1">
         <div className="flex items-center gap-3">
           {logoNode}
           {c.showBusinessName && (
@@ -391,7 +395,7 @@ export function InvoicePreview({
     }
 
     return (
-      <div data-pdf-keep className="pt-3 pb-3 mt-auto w-full flex flex-col gap-1.5">
+      <div data-pdf-keep className="pt-3 pb-3 w-full flex flex-col gap-1.5">
         <div className="h-[2px] w-full mb-1" style={{ backgroundColor: c.primaryColor }} />
         {footerContent}
         {poweredByNode}
@@ -515,8 +519,8 @@ export function InvoicePreview({
           </div>
         </div>
 
-        {/* Items Table - Takes available space */}
-        <div className={cn("pt-1", showActions && "min-h-[300px]")}>
+        {/* Items Table */}
+        <div className="pt-1">
           <table className="w-full border-collapse">
             <thead>
               <tr
@@ -607,10 +611,7 @@ export function InvoicePreview({
         {/* Bottom Section: Custom Field & Totals */}
         <div
           data-pdf-keep
-          className={cn(
-            "flex justify-between items-start border-t pt-1.5",
-            showActions ? "mt-10" : "mt-1"
-          )}
+          className="flex justify-between items-start border-t border-gray-200 pt-1.5"
         >
           {/* Left: Custom Field & Notes */}
           <div className="w-1/2 pr-6 space-y-1">
@@ -684,42 +685,40 @@ export function InvoicePreview({
           </div>
         </div>
 
-        {/* Signature: needed on tax invoices, optional otherwise */}
-        {(isTaxInvoice || c.signatureUrl) && (
-          <div data-pdf-keep className="flex justify-end pt-2">
-            <div className="w-2/5 text-center text-[8px] text-gray-600">
-              <p>For {seller?.businessName || c.businessName}</p>
-              <div className="flex h-9 items-center justify-center">
-                {c.signatureUrl && (
-                  <img src={c.signatureUrl} alt="Signature" className="max-h-9 max-w-full object-contain" />
-                )}
+        {/* Signature and footer sit at the bottom of the page */}
+        <div className="!mt-auto">
+          {/* Signature: needed on tax invoices, optional otherwise */}
+          {(isTaxInvoice || c.signatureUrl) && (
+            <div data-pdf-keep className="flex justify-end pt-2">
+              <div className="w-2/5 text-center text-[8px] text-gray-600">
+                <p>For {seller?.businessName || c.businessName}</p>
+                <div className="flex h-9 items-center justify-center">
+                  {c.signatureUrl && (
+                    <img src={c.signatureUrl} alt="Signature" className="max-h-9 max-w-full object-contain" />
+                  )}
+                </div>
+                <p className="border-t border-gray-300 pt-0.5">Authorised Signatory</p>
               </div>
-              <p className="border-t border-gray-300 pt-0.5">Authorised Signatory</p>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Footer Section */}
-        {renderFooter()}
+          {/* Footer Section */}
+          {renderFooter()}
+        </div>
     </>
   );
 
-  if (!showActions) {
-    return (
-      <div
-        ref={invoiceRef}
-        className={cn(
-          "bg-white text-black p-4 shadow-md flex flex-col h-full aspect-[148/210] space-y-2 text-[11px] select-none print:shadow-none print:p-0 print:w-full print:h-auto print:aspect-auto print:max-w-none print:min-h-0",
-          className
-        )}
-        style={{
-          boxSizing: "border-box",
-        }}
-      >
-        {sheet}
-      </div>
-    );
-  }
+  // A5 page. On screen, FitSheet shrinks it to the space available.
+  const page = (
+    <div
+      ref={invoiceRef}
+      className="box-border flex min-h-[210mm] w-[148mm] flex-col space-y-2 bg-white p-4 text-[11px] text-black shadow-md print:min-h-[98vh] print:w-full print:p-0 print:shadow-none"
+    >
+      {sheet}
+    </div>
+  );
+
+  if (!showActions) return page;
 
   return (
     <PreviewDesk
@@ -730,16 +729,7 @@ export function InvoicePreview({
         </div>
       }
     >
-      {/* A5 Container - Optimized spacing and reduced font sizes */}
-      <div
-        ref={invoiceRef}
-        className="bg-white text-black p-4 shadow-md flex flex-col w-full max-w-[148mm] min-h-[210mm] space-y-2 text-[11px] print:shadow-none print:p-0 print:w-full print:h-auto print:max-w-none print:min-h-0"
-        style={{
-          boxSizing: "border-box",
-        }}
-      >
-        {sheet}
-      </div>
+      <FitSheet>{page}</FitSheet>
     </PreviewDesk>
   );
 }

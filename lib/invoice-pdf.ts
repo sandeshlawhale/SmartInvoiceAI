@@ -54,7 +54,7 @@ export async function createInvoicePdf(sheet: HTMLElement): Promise<jsPDF> {
     const margin = Math.round(BREAK_MARGIN_MM * pxPerMm);
     const tolerance = 6; // sub-pixel rounding must not create an empty page
 
-    const pdf = new jsPDF("p", "mm", "a5");
+    const pdf = new jsPDF({ orientation: "p", unit: "mm", format: "a5", compress: true });
     let start = 0;
 
     while (start === 0 || canvas.height - start > tolerance) {
@@ -88,7 +88,9 @@ export async function createInvoicePdf(sheet: HTMLElement): Promise<jsPDF> {
         0,
         topMargin / pxPerMm,
         PAGE_WIDTH_MM,
-        slice.height / pxPerMm
+        slice.height / pxPerMm,
+        undefined,
+        "FAST" // compressed without loss; the default stores raw pixels (7 MB a page)
       );
       start = end;
     }

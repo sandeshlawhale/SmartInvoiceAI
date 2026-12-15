@@ -20,10 +20,15 @@ export async function GET() {
 
     if (!customization) {
       // Return default branding config
-      customization = new InvoiceCustomization({
-        userId: session.user.id,
-        businessName: session.user.name || "Smart Invoice AI",
-      });
+      customization = new InvoiceCustomization({ userId: session.user.id });
+    }
+
+    // Drop a name that was filled in automatically, so the seller's name is used
+    if (
+      !customization.businessNameChosen &&
+      [session.user.name, "Smart Invoice AI"].includes(customization.businessName)
+    ) {
+      customization.businessName = "";
     }
 
     return NextResponse.json(customization, { status: 200 });
@@ -53,6 +58,7 @@ export async function POST(request: NextRequest) {
       { userId: session.user.id },
       {
         ...body,
+        businessNameChosen: true,
         userId: session.user.id, // Ensure we don't overwrite user ID
       },
       { upsert: true, new: true, runValidators: true }

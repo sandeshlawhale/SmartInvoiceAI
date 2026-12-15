@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { InvoicePreview } from "@/components/invoice-preview";
+import { FitSheet } from "@/components/invoice/fit-sheet";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PanelBottom, PanelTop, Palette as PaletteIcon, Upload } from "lucide-react";
@@ -129,7 +130,7 @@ export default function CustomizeInvoicePage() {
   const [customization, setCustomization] = useState<Customization>({
     logoUrl: "",
     signatureUrl: "",
-    businessName: "Smart Invoice AI",
+    businessName: "",
     tagline: "",
     primaryColor: "#3b82f6",
     headerLayout: "layout1",
@@ -173,7 +174,7 @@ export default function CustomizeInvoicePage() {
             setCustomization({
               logoUrl: data.logoUrl || "",
               signatureUrl: data.signatureUrl || "",
-              businessName: data.businessName || "Smart Invoice AI",
+              businessName: data.businessName || "",
               tagline: data.tagline || "",
               primaryColor: data.primaryColor || "#3b82f6",
               headerLayout: data.headerLayout || "layout1",
@@ -299,7 +300,7 @@ export default function CustomizeInvoicePage() {
     invoiceDate: new Date(),
     dueDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
     seller: {
-      businessName: customization.businessName || "Smart Invoice AI",
+      businessName: "Your Business Name",
       address: "12 MG Road",
       city: "Pune",
       state: "Maharashtra",
@@ -429,13 +430,17 @@ export default function CustomizeInvoicePage() {
 
                 <div className="min-w-[220px] flex-1 space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="businessName">Business Name</Label>
+                    <Label htmlFor="businessName">Business Name (Optional)</Label>
                     <Input
                       id="businessName"
                       value={customization.businessName}
                       onChange={(e) => set("businessName", e.target.value)}
-                      placeholder="Smart Invoice AI"
+                      placeholder="Same as the seller"
+                      aria-describedby="businessName-hint"
                     />
+                    <p id="businessName-hint" className="text-xs text-muted-foreground">
+                      Shown at the top of the invoice. Leave empty to use the seller&apos;s name from Profiles.
+                    </p>
                   </div>
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
@@ -671,23 +676,24 @@ export default function CustomizeInvoicePage() {
           className="xl:sticky xl:top-[84px] xl:max-h-[calc(100vh-100px)] xl:overflow-y-auto"
           aside={<span className="text-[13px] text-muted-foreground">Sample invoice</span>}
         >
-          <InvoicePreview
-            invoiceNumber={mockInvoiceData.invoiceNumber}
-            invoiceDate={mockInvoiceData.invoiceDate}
-            dueDate={mockInvoiceData.dueDate}
-            seller={mockInvoiceData.seller}
-            buyer={mockInvoiceData.buyer}
-            items={mockInvoiceData.items}
-            subtotal={mockInvoiceData.subtotal}
-            totalGst={mockInvoiceData.totalGst}
-            grandTotal={mockInvoiceData.grandTotal}
-            taxType="intra"
-            placeOfSupply="27"
-            customField={mockInvoiceData.customField}
-            customization={customization}
-            showActions={false}
-            className="h-auto w-full max-w-[148mm]"
-          />
+          <FitSheet>
+            <InvoicePreview
+              invoiceNumber={mockInvoiceData.invoiceNumber}
+              invoiceDate={mockInvoiceData.invoiceDate}
+              dueDate={mockInvoiceData.dueDate}
+              seller={mockInvoiceData.seller}
+              buyer={mockInvoiceData.buyer}
+              items={mockInvoiceData.items}
+              subtotal={mockInvoiceData.subtotal}
+              totalGst={mockInvoiceData.totalGst}
+              grandTotal={mockInvoiceData.grandTotal}
+              taxType="intra"
+              placeOfSupply="27"
+              customField={mockInvoiceData.customField}
+              customization={customization}
+              showActions={false}
+            />
+          </FitSheet>
         </PreviewDesk>
       </div>
     </DashboardLayout>
