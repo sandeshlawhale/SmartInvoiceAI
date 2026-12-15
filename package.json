@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "db:update-invoice-index": "node --env-file=.env scripts/drop-old-invoice-index.mjs"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
@@ -39,11 +40,13 @@
     "next": "^14.2.0",
     "next-auth": "^4.24.5",
     "next-themes": "^0.4.6",
+    "nodemailer": "^7.0.13",
     "react": "^18.3.0",
     "react-dom": "^18.3.0",
     "react-hook-form": "^7.50.0",
     "react-to-print": "^3.2.0",
     "recharts": "^2.12.0",
+    "resend": "^6.17.1",
     "tailwind-merge": "^2.2.1",
     "tesseract.js": "^5.0.4",
     "typescript": "^5.4.0",
@@ -51,6 +54,7 @@
     "zustand": "^4.5.0"
   },
   "devDependencies": {
+    "@types/nodemailer": "^8.0.1",
     "autoprefixer": "^10.4.18",
     "eslint": "^8.56.0",
     "eslint-config-next": "^14.2.0",

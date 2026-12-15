@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { cleanIncludes } from "@/lib/product-utils";
 import { useToast } from "@/hooks/use-toast";
 import { Product } from "@/types";
 
@@ -36,6 +38,7 @@ export function ProductDialog({ onSuccess, initialName }: ProductDialogProps) {
         gst: "",
         hsnCode: "",
         category: "",
+        includes: "",
     });
 
     useEffect(() => {
@@ -46,6 +49,7 @@ export function ProductDialog({ onSuccess, initialName }: ProductDialogProps) {
                 gst: editingProduct.gst.toString(),
                 hsnCode: editingProduct.hsnCode || "",
                 category: editingProduct.category || "",
+                includes: (editingProduct.includes || []).join("\n"),
             });
         } else {
             setFormData({
@@ -54,6 +58,7 @@ export function ProductDialog({ onSuccess, initialName }: ProductDialogProps) {
                 gst: "",
                 hsnCode: "",
                 category: "",
+                includes: "",
             });
         }
     }, [editingProduct, isProductModalOpen, initialName]);
@@ -95,6 +100,7 @@ export function ProductDialog({ onSuccess, initialName }: ProductDialogProps) {
                     gst: Number(formData.gst) || 0,
                     hsnCode: formData.hsnCode,
                     category: formData.category,
+                    includes: cleanIncludes(formData.includes.split("\n")),
                 }),
             });
 
@@ -183,6 +189,19 @@ export function ProductDialog({ onSuccess, initialName }: ProductDialogProps) {
                                     onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                                 />
                             </div>
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="product-includes">What&apos;s included (optional)</Label>
+                            <Textarea
+                                id="product-includes"
+                                rows={4}
+                                value={formData.includes}
+                                onChange={(e) => setFormData({ ...formData, includes: e.target.value })}
+                                placeholder={"6 months maintenance\nFree domain for 1 year"}
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                One per line. These show under the product on invoices, with no separate price.
+                            </p>
                         </div>
                     </div>
                     <DialogFooter>

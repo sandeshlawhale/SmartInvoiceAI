@@ -7,6 +7,7 @@ export interface IProduct extends Document {
   gst: number;
   hsnCode?: string;
   category?: string;
+  includes?: string[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -42,6 +43,10 @@ const ProductSchema: Schema = new Schema(
     category: {
       type: String,
       trim: true,
+    },
+    includes: {
+      type: [String],
+      default: [],
     },
   },
   {

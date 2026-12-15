@@ -9,6 +9,7 @@ export interface IInvoiceItem {
   total: number;
   hsnCode?: string;
   description?: string;
+  includes?: string[];
 }
 
 export interface IInvoice extends Document {
@@ -23,6 +24,7 @@ export interface IInvoice extends Document {
   customerState?: string;
   customerPincode?: string;
   customerGstin?: string;
+  sellerId?: mongoose.Types.ObjectId;
   sellerDetails?: {
     businessName: string;
     address?: string;
@@ -33,6 +35,9 @@ export interface IInvoice extends Document {
     phone?: string;
     email?: string;
   };
+  taxType?: "none" | "intra" | "inter";
+  placeOfSupply?: string;
+  reverseCharge?: boolean;
   items: IInvoiceItem[];
   subtotal: number;
   totalGst: number;
@@ -46,6 +51,9 @@ export interface IInvoice extends Document {
   discountDescription?: string;
   discountType?: "flat" | "percentage";
   discountValue?: number;
+  emailSent?: boolean;
+  emailSentAt?: Date;
+  emailRecipient?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -87,6 +95,10 @@ const InvoiceItemSchema: Schema = new Schema(
     description: {
       type: String,
     },
+    includes: {
+      type: [String],
+      default: undefined,
+    },
   },
   { _id: false }
 );
@@ -101,7 +113,6 @@ const InvoiceSchema: Schema = new Schema(
     invoiceNumber: {
       type: String,
       required: true,
-      unique: true,
     },
     customerId: {
       type: Schema.Types.ObjectId,
@@ -129,6 +140,10 @@ const InvoiceSchema: Schema = new Schema(
     customerPincode: {
       type: String,
     },
+    sellerId: {
+      type: Schema.Types.ObjectId,
+      ref: "Seller",
+    },
     sellerDetails: {
       businessName: String,
       address: String,
@@ -141,6 +156,18 @@ const InvoiceSchema: Schema = new Schema(
     },
     customerGstin: {
       type: String,
+    },
+    // Not set on invoices made before the CGST/SGST/IGST split was added
+    taxType: {
+      type: String,
+      enum: ["none", "intra", "inter"],
+    },
+    // GST state code, e.g. "27"
+    placeOfSupply: {
+      type: String,
+    },
+    reverseCharge: {
+      type: Boolean,
     },
     items: {
       type: [InvoiceItemSchema],
@@ -194,13 +221,24 @@ const InvoiceSchema: Schema = new Schema(
       type: Number,
       min: 0,
     },
+    emailSent: {
+      type: Boolean,
+      default: false,
+    },
+    emailSentAt: {
+      type: Date,
+    },
+    emailRecipient: {
+      type: String,
+    },
   },
   {
     timestamps: true,
   }
 );
 
-InvoiceSchema.index({ userId: 1, invoiceNumber: 1 });
+// Each seller (GSTIN) has its own number series
+InvoiceSchema.index({ userId: 1, sellerId: 1, invoiceNumber: 1 }, { unique: true });
 InvoiceSchema.index({ userId: 1, invoiceDate: -1 });
 
 const Invoice: Model<IInvoice> =

@@ -5,6 +5,7 @@ import { DashboardLayout } from "@/components/layout/dashboard-layout";
 import { useSaveStatusStore } from "@/store/useSaveStatusStore";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { InvoicePreview } from "@/components/invoice-preview";
@@ -22,6 +23,7 @@ import {
 
 interface Customization {
   logoUrl: string;
+  signatureUrl: string;
   businessName: string;
   tagline: string;
   primaryColor: string;
@@ -76,6 +78,7 @@ export default function CustomizeInvoicePage() {
   const { setSaveStatus } = useSaveStatusStore();
   const [customization, setCustomization] = useState<Customization>({
     logoUrl: "",
+    signatureUrl: "",
     businessName: "Smart Invoice AI",
     tagline: "",
     primaryColor: "#3b82f6",
@@ -119,6 +122,7 @@ export default function CustomizeInvoicePage() {
           if (data) {
             setCustomization({
               logoUrl: data.logoUrl || "",
+              signatureUrl: data.signatureUrl || "",
               businessName: data.businessName || "Smart Invoice AI",
               tagline: data.tagline || "",
               primaryColor: data.primaryColor || "#3b82f6",
@@ -207,6 +211,25 @@ export default function CustomizeInvoicePage() {
     }
   };
 
+  const handleSignatureUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // lets the same file be picked again after removing it
+    if (!file) return;
+    if (file.size > 500 * 1024) {
+      toast({
+        title: "File too large",
+        description: "Please select a signature image smaller than 500KB.",
+        variant: "destructive",
+      });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setCustomization((prev) => ({ ...prev, signatureUrl: reader.result as string }));
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleRemoveLogo = () => {
     setCustomization((prev) => ({
       ...prev,
@@ -226,25 +249,26 @@ export default function CustomizeInvoicePage() {
 
   // Mock data for Sticky Invoice Preview
   const mockInvoiceData = {
-    invoiceNumber: "INV-2026-001",
+    invoiceNumber: "INV/26-27/001",
     invoiceDate: new Date(),
     dueDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
     seller: {
       businessName: customization.businessName || "Smart Invoice AI",
-      address: "456 Enterprise Boulevard",
-      city: "Boston",
-      state: "MA",
-      pincode: "02210",
-      phone: "+1 (555) 012-3456",
+      address: "12 MG Road",
+      city: "Pune",
+      state: "Maharashtra",
+      pincode: "411001",
+      gstin: "27ABCDE1234F1Z5",
+      phone: "+91 98765 43210",
       email: "hello@yourbusiness.com",
     },
     buyer: {
       name: "Acme Corporation",
-      address: "123 Innovation Way, Tech Park",
-      city: "San Francisco",
-      state: "CA",
-      pincode: "94107",
-      phone: "+1 (555) 019-2834",
+      address: "45 Business Park, Andheri East",
+      city: "Mumbai",
+      state: "Maharashtra",
+      pincode: "400069",
+      phone: "+91 91234 56780",
       email: "billing@acme.com",
     },
     items: [
@@ -419,6 +443,46 @@ export default function CustomizeInvoicePage() {
                         </span>
                       </div>
                     </div>
+                  </div>
+
+                  {/* Signature */}
+                  <div className="space-y-1.5">
+                    <Label htmlFor="signature-file-input" className="text-xs font-semibold block">
+                      Signature (Optional)
+                    </Label>
+                    <div className="flex items-center gap-3">
+                      {customization.signatureUrl && (
+                        <img
+                          src={customization.signatureUrl}
+                          alt="Your signature"
+                          className="h-10 max-w-[140px] rounded border bg-white object-contain p-1"
+                        />
+                      )}
+                      {!customization.signatureUrl && (
+                        <Input
+                          id="signature-file-input"
+                          type="file"
+                          accept="image/png,image/jpeg"
+                          onChange={handleSignatureUpload}
+                          className="h-9 flex-1 text-xs"
+                        />
+                      )}
+                      {customization.signatureUrl && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            setCustomization((prev) => ({ ...prev, signatureUrl: "" }))
+                          }
+                        >
+                          Remove
+                        </Button>
+                      )}
+                    </div>
+                    <p className="text-[10px] text-muted-foreground">
+                      Shown above &quot;Authorised Signatory&quot;. Without it, tax invoices leave space to sign by hand.
+                    </p>
                   </div>
                 </CardContent>
               )}
@@ -842,6 +906,8 @@ export default function CustomizeInvoicePage() {
               subtotal={mockInvoiceData.subtotal}
               totalGst={mockInvoiceData.totalGst}
               grandTotal={mockInvoiceData.grandTotal}
+              taxType="intra"
+              placeOfSupply="27"
               customField={mockInvoiceData.customField}
               customization={customization}
               showActions={false}

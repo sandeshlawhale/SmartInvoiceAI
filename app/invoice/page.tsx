@@ -24,10 +24,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
-import { Eye, Edit, Trash2, Download } from "lucide-react";
+import { Eye, Edit, Trash2, Download, Mail } from "lucide-react";
 import type { Invoice, Seller } from "@/types";
-import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
+import { createInvoicePdf } from "@/lib/invoice-pdf";
 
 import {
   Dialog,
@@ -44,6 +43,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { InvoicePreview, InvoiceCustomizationData } from "@/components/invoice-preview";
+import { Textarea } from "@/components/ui/textarea";
 
 export default function InvoiceTrackerPage() {
   const router = useRouter();
@@ -59,6 +59,17 @@ export default function InvoiceTrackerPage() {
   const [defaultSeller, setDefaultSeller] = useState<Seller | null>(null);
   const [customization, setCustomization] = useState<InvoiceCustomizationData | null>(null);
   const downloadRef = useRef<HTMLDivElement>(null);
+  
+  // Email states
+  const [isSendEmailOpen, setIsSendEmailOpen] = useState(false);
+  const [emailInvoice, setEmailInvoice] = useState<Invoice | null>(null);
+  const [emailRecipient, setEmailRecipient] = useState("");
+  const [emailSubject, setEmailSubject] = useState("");
+  const [emailBody, setEmailBody] = useState("");
+  const [isSendingEmail, setIsSendingEmail] = useState(false);
+  const [sendingEmailState, setSendingEmailState] = useState<"idle" | "generating_pdf" | "sending">("idle");
+  const emailRenderRef = useRef<HTMLDivElement>(null);
+
   const { toast } = useToast();
 
   useEffect(() => {
@@ -160,27 +171,137 @@ export default function InvoiceTrackerPage() {
     setDownloadingInvoice(invoice);
   };
 
+  const handleSendEmailClick = async (invoice: Invoice) => {
+    setEmailInvoice(invoice);
+    setEmailRecipient(invoice.customerEmail || "");
+    setIsSendEmailOpen(true);
+    
+    // Set temporary loading placeholders
+    setEmailSubject(`Invoice ${invoice.invoiceNumber}`);
+    setEmailBody("Loading template...");
+
+    try {
+      const response = await fetch("/api/settings/email");
+      if (response.ok) {
+        const settings = await response.json();
+        const bizName = invoice.sellerDetails?.businessName || customization?.businessName || defaultSeller?.businessName || "Smart Invoice AI";
+        
+        const placeholders: Record<string, string> = {
+          "{{customerName}}": invoice.customerName,
+          "{{businessName}}": bizName,
+          "{{invoiceNumber}}": invoice.invoiceNumber,
+          "{{invoiceDate}}": formatDate(invoice.invoiceDate),
+          "{{totalAmount}}": formatCurrency(invoice.grandTotal),
+          "{{dueDate}}": invoice.dueDate ? formatDate(invoice.dueDate) : "",
+        };
+
+        let subjectTpl = settings.emailSubject || "Invoice {{invoiceNumber}} from {{businessName}}";
+        let bodyTpl = settings.emailBody || "";
+
+        // Process reviewLink placeholder
+        if (settings.reviewLink) {
+          bodyTpl = bodyTpl.replace(/\{\{reviewLink\}\}/g, settings.reviewLink);
+        } else {
+          // Remove entire line containing {{reviewLink}}
+          bodyTpl = bodyTpl.replace(/^.*\{\{reviewLink\}\}.*$/gm, "");
+        }
+
+        // Replace other placeholders
+        Object.entries(placeholders).forEach(([key, val]) => {
+          subjectTpl = subjectTpl.replaceAll(key, val);
+          bodyTpl = bodyTpl.replaceAll(key, val);
+        });
+
+        // Clean double lines
+        bodyTpl = bodyTpl.replace(/\n{3,}/g, "\n\n").trim();
+
+        // Append signature
+        if (settings.emailSignature) {
+          bodyTpl = bodyTpl + "\n\n" + settings.emailSignature;
+        }
+
+        setEmailSubject(subjectTpl);
+        setEmailBody(bodyTpl);
+      }
+    } catch (error) {
+      console.error("Error loading templates for email preview:", error);
+    }
+  };
+
+  const generatePDFForEmail = async (): Promise<string | null> => {
+    if (!emailRenderRef.current || !emailInvoice) return null;
+
+    try {
+      const pdf = await createInvoicePdf(emailRenderRef.current.firstElementChild as HTMLElement);
+      const dataUri = pdf.output("datauristring");
+      const base64 = dataUri.split(",")[1];
+      return base64;
+    } catch (error) {
+      console.error("Error generating PDF for email:", error);
+      return null;
+    }
+  };
+
+  const handleSendEmail = async () => {
+    if (!emailInvoice) return;
+    
+    setIsSendingEmail(true);
+    setSendingEmailState("generating_pdf");
+
+    // Wait a brief moment for the hidden preview container to render
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    try {
+      const pdfBase64 = await generatePDFForEmail();
+      if (!pdfBase64) {
+        throw new Error("PDF generation failed");
+      }
+
+      setSendingEmailState("sending");
+
+      const response = await fetch("/api/invoices/send-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          invoiceId: emailInvoice._id,
+          emailSubject,
+          emailBody,
+          emailRecipient,
+          pdfBase64,
+        }),
+      });
+
+      if (response.ok) {
+        toast({
+          title: "Email Sent Successfully",
+          description: `Invoice has been emailed to ${emailRecipient}`,
+        });
+        setIsSendEmailOpen(false);
+        fetchInvoices();
+      } else {
+        const errData = await response.json();
+        throw new Error(errData.error || "Failed to send email");
+      }
+    } catch (error: unknown) {
+      console.error("Error in sending email flow:", error);
+      const errorMessage = error instanceof Error ? error.message : "Please try again.";
+      toast({
+        title: "Unable to send email.",
+        description: errorMessage,
+        variant: "destructive",
+      });
+    } finally {
+      setIsSendingEmail(false);
+      setSendingEmailState("idle");
+    }
+  };
+
   const generatePDF = async () => {
     if (!downloadRef.current || !downloadingInvoice) return;
 
     try {
-      const canvas = await html2canvas(downloadRef.current, {
-        scale: 2,
-        useCORS: true,
-        logging: false,
-      });
-      const imgData = canvas.toDataURL("image/png");
-
-      const pdf = new jsPDF("p", "mm", "a5");
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-
-      const imgWidth = canvas.width;
-      const imgHeight = canvas.height;
-      const ratio = pdfWidth / imgWidth;
-      const finalHeight = imgHeight * ratio;
-
-      pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, finalHeight);
-      pdf.save(`invoice-${downloadingInvoice.invoiceNumber}.pdf`);
+      const pdf = await createInvoicePdf(downloadRef.current.firstElementChild as HTMLElement);
+      pdf.save(`invoice-${downloadingInvoice.invoiceNumber.replace(/\//g, "-")}.pdf`);
 
       toast({
         title: "Success",
@@ -232,6 +353,37 @@ export default function InvoiceTrackerPage() {
     setSelectedInvoice(invoice);
     setIsPreviewOpen(true);
   };
+
+  const getPreviewProps = (invoice: Invoice) => ({
+    invoiceNumber: invoice.invoiceNumber,
+    invoiceDate: invoice.invoiceDate,
+    dueDate: invoice.dueDate,
+    seller: invoice.sellerDetails || defaultSeller || {},
+    buyer: {
+      name: invoice.customerName,
+      email: invoice.customerEmail,
+      phone: invoice.customerPhone,
+      address: invoice.customerAddress,
+      city: invoice.customerCity,
+      state: invoice.customerState,
+      pincode: invoice.customerPincode,
+      gstin: invoice.customerGstin,
+    },
+    items: invoice.items,
+    subtotal: invoice.subtotal,
+    totalGst: invoice.totalGst,
+    grandTotal: invoice.grandTotal,
+    notes: invoice.notes,
+    customField: invoice.customField,
+    discountName: invoice.discountName,
+    discountDescription: invoice.discountDescription,
+    discountType: invoice.discountType,
+    discountValue: invoice.discountValue,
+    taxType: invoice.taxType,
+    placeOfSupply: invoice.placeOfSupply,
+    reverseCharge: invoice.reverseCharge,
+    customization: customization || undefined,
+  });
 
   const filteredInvoices = invoices.filter((invoice) => {
     const matchesSearch =
@@ -330,6 +482,7 @@ export default function InvoiceTrackerPage() {
                   <TableHead>Date</TableHead>
                   <TableHead>Total</TableHead>
                   <TableHead>GST</TableHead>
+                  <TableHead>Email</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Actions</TableHead>
                 </TableRow>
@@ -345,6 +498,23 @@ export default function InvoiceTrackerPage() {
                       <TableCell>{formatDate(invoice.invoiceDate)}</TableCell>
                       <TableCell>{formatCurrency(invoice.grandTotal)}</TableCell>
                       <TableCell>{formatCurrency(invoice.totalGst)}</TableCell>
+                      <TableCell>
+                        {invoice.emailSent ? (
+                          <div className="flex flex-col text-xs text-green-700 dark:text-green-400">
+                            <span className="font-semibold flex items-center gap-1">
+                              <span className="w-1.5 h-1.5 rounded-full bg-green-600"></span> Sent
+                            </span>
+                            <span className="text-[10px] text-muted-foreground mt-0.5 leading-none">
+                              {invoice.emailSentAt ? new Date(invoice.emailSentAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}
+                            </span>
+                            <span className="text-[10px] text-muted-foreground leading-none">
+                              {invoice.emailSentAt ? new Date(invoice.emailSentAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }) : ''}
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">Not Sent</span>
+                        )}
+                      </TableCell>
                       <TableCell>
                         <Select
                           value={invoice.status}
@@ -428,6 +598,23 @@ export default function InvoiceTrackerPage() {
                                 <Button
                                   variant="ghost"
                                   size="icon"
+                                  onClick={() => handleSendEmailClick(invoice)}
+                                >
+                                  <Mail className="h-4 w-4" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                <p>Send Email</p>
+                              </TooltipContent>
+                            </Tooltip>
+                          </TooltipProvider>
+
+                          <TooltipProvider>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
                                   onClick={() => handleDeleteClick(invoice._id!)}
                                 >
                                   <Trash2 className="h-4 w-4" />
@@ -461,26 +648,7 @@ export default function InvoiceTrackerPage() {
               <DialogTitle>Invoice Preview</DialogTitle>
             </DialogHeader>
             {selectedInvoice && (
-              <InvoicePreview
-                invoiceNumber={selectedInvoice.invoiceNumber}
-                invoiceDate={selectedInvoice.invoiceDate}
-                dueDate={selectedInvoice.dueDate}
-                seller={selectedInvoice.sellerDetails || defaultSeller || {}}
-                buyer={{
-                  name: selectedInvoice.customerName,
-                  email: selectedInvoice.customerEmail,
-                  phone: selectedInvoice.customerPhone,
-                  address: selectedInvoice.customerAddress,
-                  gstin: selectedInvoice.customerGstin,
-                }}
-                items={selectedInvoice.items}
-                subtotal={selectedInvoice.subtotal}
-                totalGst={selectedInvoice.totalGst}
-                grandTotal={selectedInvoice.grandTotal}
-                notes={selectedInvoice.notes}
-                customField={selectedInvoice.customField}
-                customization={customization || undefined}
-              />
+              <InvoicePreview {...getPreviewProps(selectedInvoice)} />
             )}
           </DialogContent>
         </Dialog>
@@ -509,29 +677,103 @@ export default function InvoiceTrackerPage() {
         <div className="fixed left-[-9999px] top-0">
           {downloadingInvoice && (
             <div ref={downloadRef}>
-              <InvoicePreview
-                invoiceNumber={downloadingInvoice.invoiceNumber}
-                invoiceDate={downloadingInvoice.invoiceDate}
-                dueDate={downloadingInvoice.dueDate}
-                seller={downloadingInvoice.sellerDetails || defaultSeller || {}}
-                buyer={{
-                  name: downloadingInvoice.customerName,
-                  email: downloadingInvoice.customerEmail,
-                  phone: downloadingInvoice.customerPhone,
-                  address: downloadingInvoice.customerAddress,
-                  gstin: downloadingInvoice.customerGstin,
-                }}
-                items={downloadingInvoice.items}
-                subtotal={downloadingInvoice.subtotal}
-                totalGst={downloadingInvoice.totalGst}
-                grandTotal={downloadingInvoice.grandTotal}
-                notes={downloadingInvoice.notes}
-                customField={downloadingInvoice.customField}
-                customization={customization || undefined}
-              />
+              <InvoicePreview {...getPreviewProps(downloadingInvoice)} showActions={false} />
             </div>
           )}
         </div>
+
+        {/* Hidden Invoice for Email PDF Generation */}
+        <div className="fixed left-[-9999px] top-0">
+          {emailInvoice && (
+            <div ref={emailRenderRef}>
+              <InvoicePreview {...getPreviewProps(emailInvoice)} showActions={false} />
+            </div>
+          )}
+        </div>
+
+        {/* Send Email Confirmation Dialog */}
+        <Dialog open={isSendEmailOpen} onOpenChange={setIsSendEmailOpen}>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Mail className="h-5 w-5 text-primary" /> Send Invoice via Email
+              </DialogTitle>
+              <DialogDescription>
+                Confirm invoice details and recipient before sending.
+              </DialogDescription>
+            </DialogHeader>
+            {emailInvoice && (
+              <div className="space-y-4 my-2">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <span className="text-xs font-semibold text-muted-foreground block">Customer Name</span>
+                    <span className="text-sm font-medium">{emailInvoice.customerName}</span>
+                  </div>
+                  <div className="space-y-1">
+                    <span className="text-xs font-semibold text-muted-foreground block">Customer Email</span>
+                    <Input
+                      type="email"
+                      value={emailRecipient}
+                      onChange={(e) => setEmailRecipient(e.target.value)}
+                      placeholder="customer@email.com"
+                      className="h-8 text-xs focus-visible:ring-primary/50"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <span className="text-xs font-semibold text-muted-foreground block">Subject</span>
+                  <Input
+                    value={emailSubject}
+                    onChange={(e) => setEmailSubject(e.target.value)}
+                    placeholder="Invoice Subject"
+                    className="h-8 text-xs focus-visible:ring-primary/50"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <span className="text-xs font-semibold text-muted-foreground block">Email Preview</span>
+                  <Textarea
+                    value={emailBody}
+                    onChange={(e) => setEmailBody(e.target.value)}
+                    rows={8}
+                    className="text-xs font-sans resize-y focus-visible:ring-primary/50"
+                  />
+                </div>
+
+                <div className="bg-blue-50 dark:bg-blue-950/20 p-2.5 rounded border border-blue-100 dark:border-blue-900/40 text-[10px] text-blue-700 dark:text-blue-400">
+                  <strong>Attachment:</strong> Invoice-{emailInvoice.invoiceNumber.replace(/\//g, "-")}.pdf will be automatically generated and attached.
+                </div>
+              </div>
+            )}
+            <DialogFooter>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsSendEmailOpen(false)}
+                disabled={isSendingEmail}
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                onClick={handleSendEmail}
+                disabled={isSendingEmail || !emailRecipient}
+                className="flex items-center gap-1.5"
+              >
+                {isSendingEmail ? (
+                  <>
+                    {sendingEmailState === "generating_pdf" ? "Generating Attachment..." : "Sending Email..."}
+                  </>
+                ) : (
+                  <>
+                    <Mail className="h-3.5 w-3.5" /> Send Email
+                  </>
+                )}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </DashboardLayout>
   );

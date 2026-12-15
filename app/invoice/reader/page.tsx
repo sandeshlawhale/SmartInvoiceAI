@@ -126,7 +126,7 @@ export default function InvoiceReaderPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          invoiceNumber: invoiceData.invoice?.invoiceNumber || `INV-${Date.now()}`,
+          invoiceNumber: invoiceData.invoice?.invoiceNumber,
           customerName: invoiceData.buyer?.name || "",
           customerEmail: invoiceData.buyer?.email,
           customerPhone: invoiceData.buyer?.phone,

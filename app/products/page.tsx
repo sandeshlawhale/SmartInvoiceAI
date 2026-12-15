@@ -114,6 +114,11 @@ export default function ProductsPage() {
                     <TableRow key={product._id}>
                       <TableCell className="font-medium">
                         {product.name}
+                        {product.includes && product.includes.length > 0 && (
+                          <p className="text-xs font-normal text-muted-foreground">
+                            Includes {product.includes.join(", ")}
+                          </p>
+                        )}
                       </TableCell>
                       <TableCell>{formatCurrency(product.price)}</TableCell>
                       <TableCell>{product.gst}%</TableCell>

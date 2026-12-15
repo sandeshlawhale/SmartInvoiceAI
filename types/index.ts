@@ -21,6 +21,7 @@ export interface Product {
   gst: number;
   hsnCode?: string;
   category?: string;
+  includes?: string[];
   createdAt?: string;
   updatedAt?: string;
 }
@@ -34,6 +35,7 @@ export interface InvoiceItem {
   total: number;
   hsnCode?: string;
   description?: string;
+  includes?: string[];
 }
 
 export interface Invoice {
@@ -49,6 +51,7 @@ export interface Invoice {
   customerState?: string;
   customerPincode?: string;
   customerGstin?: string;
+  sellerId?: string;
   sellerDetails?: {
     businessName: string;
     address?: string;
@@ -59,6 +62,9 @@ export interface Invoice {
     phone?: string;
     email?: string;
   };
+  taxType?: "none" | "intra" | "inter";
+  placeOfSupply?: string;
+  reverseCharge?: boolean;
   items: InvoiceItem[];
   subtotal: number;
   totalGst: number;
@@ -72,6 +78,9 @@ export interface Invoice {
   discountDescription?: string;
   discountType?: "flat" | "percentage";
   discountValue?: number;
+  emailSent?: boolean;
+  emailSentAt?: string | Date;
+  emailRecipient?: string;
   createdAt?: string;
   updatedAt?: string;
 }

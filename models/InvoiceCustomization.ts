@@ -3,6 +3,7 @@ import mongoose, { Schema, Document, Model } from "mongoose";
 export interface IInvoiceCustomization extends Document {
   userId: mongoose.Types.ObjectId;
   logoUrl?: string;
+  signatureUrl?: string;
   businessName: string;
   tagline?: string;
   primaryColor: string;
@@ -37,6 +38,10 @@ const InvoiceCustomizationSchema: Schema = new Schema(
       unique: true,
     },
     logoUrl: {
+      type: String,
+      default: "",
+    },
+    signatureUrl: {
       type: String,
       default: "",
     },

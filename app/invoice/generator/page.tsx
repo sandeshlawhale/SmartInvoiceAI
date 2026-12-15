@@ -24,8 +24,32 @@ import type { Customer, Product, InvoiceItem, Seller } from "@/types";
 import { AsyncCombobox } from "@/components/ui/async-combobox";
 import { SellerDialog } from "@/components/sellers/seller-dialog";
 import { CustomerDialog } from "@/components/customers/customer-dialog";
-import { ProductDialog } from "@/components/products/product-dialog";
+import { ProductNameInput } from "@/components/invoice/product-name-input";
+import { IncludedItems } from "@/components/invoice/included-items";
+import { calculateInvoiceTotals, calculateLineTotal } from "@/lib/invoice-totals";
+import { GST_STATE_LIST, GST_STATES, resolveGst } from "@/lib/gst";
+import { cleanIncludes, normalizeName } from "@/lib/product-utils";
 import { useModalStore } from "@/store/useModalStore";
+
+// Defined outside the component so the comboboxes don't refetch on every render
+const searchSellers = async (query: string) => {
+  const res = await fetch(`/api/sellers?search=${encodeURIComponent(query)}`);
+  const data = await res.json();
+  return data.map((s: Seller) => ({
+    value: s._id,
+    label: s.businessName,
+  }));
+};
+
+const searchCustomers = async (query: string) => {
+  const res = await fetch(`/api/customers?search=${encodeURIComponent(query)}`);
+  const data = await res.json();
+  return data.map((c: Customer) => ({
+    value: c._id,
+    label: c.name,
+    phone: c.phone
+  }));
+};
 
 export default function InvoiceGeneratorPage() {
   return (
@@ -39,18 +63,26 @@ function InvoiceGeneratorContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const invoiceId = searchParams.get("invoiceId");
-  const [customers, setCustomers] = useState<Customer[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [sellers, setSellers] = useState<Seller[]>([]);
   const [selectedSellerId, setSelectedSellerId] = useState<string>("");
   const [selectedSeller, setSelectedSeller] = useState<Seller | null>(null);
+  // On edit, the seller saved on the invoice is kept unless the user picks another
+  const [sellerChanged, setSellerChanged] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [aiLoading, setAiLoading] = useState(false);
-  const { onOpenSellerModal, onOpenCustomerModal, onOpenProductModal } = useModalStore();
+  const { onOpenSellerModal, onOpenCustomerModal } = useModalStore();
   const { toast } = useToast();
 
   // Invoice form state
   const [invoiceNumber, setInvoiceNumber] = useState("");
+  // Until the user types their own number, the next one in the series is used
+  const [numberEdited, setNumberEdited] = useState(false);
+  const [savedCount, setSavedCount] = useState(0);
+  // Empty means: use the customer's state
+  const [chosenPlaceOfSupply, setChosenPlaceOfSupply] = useState("");
+  const [reverseCharge, setReverseCharge] = useState(false);
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>("");
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().split("T")[0]);
@@ -59,7 +91,6 @@ function InvoiceGeneratorContent() {
   const [items, setItems] = useState<InvoiceItem[]>([]);
   const [aiInput, setAiInput] = useState("");
   const [newCustomerName, setNewCustomerName] = useState("");
-  const [newProductName, setNewProductName] = useState("");
   const [customField, setCustomField] = useState("");
   const [status, setStatus] = useState<string>("draft");
   const [customization, setCustomization] = useState<InvoiceCustomizationData | null>(null);
@@ -75,11 +106,25 @@ function InvoiceGeneratorContent() {
     fetchCustomization();
     if (invoiceId) {
       fetchInvoiceDetails(invoiceId);
-    } else {
-      generateInvoiceNumber();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [invoiceId]);
+
+  // Show the number this invoice will get. Each seller has its own series.
+  useEffect(() => {
+    if (invoiceId || numberEdited || loading) return;
+    let outdated = false;
+    const params = new URLSearchParams({ sellerId: selectedSellerId, date: invoiceDate });
+    fetch(`/api/invoices/next-number?${params}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!outdated && data) setInvoiceNumber(data.invoiceNumber);
+      })
+      .catch((error) => console.error("Error getting the next invoice number:", error));
+    return () => {
+      outdated = true;
+    };
+  }, [invoiceId, numberEdited, loading, selectedSellerId, invoiceDate, savedCount]);
 
   const fetchCustomization = async () => {
     try {
@@ -109,8 +154,25 @@ function InvoiceGeneratorContent() {
         setDiscountDescription(invoice.discountDescription || "");
         setDiscountType(invoice.discountType || "flat");
         setDiscountValue(invoice.discountValue || 0);
+        setChosenPlaceOfSupply(invoice.placeOfSupply || "");
+        setReverseCharge(Boolean(invoice.reverseCharge));
 
-        // Set customer
+        // Show the seller saved on the invoice, not the default one
+        if (invoice.sellerDetails) setSelectedSeller(invoice.sellerDetails);
+        setSelectedSellerId(invoice.sellerId || invoice.sellerDetails?.businessName || "");
+
+        // Set customer: saved details first, then the current customer record
+        setSelectedCustomer({
+          userId: invoice.userId,
+          name: invoice.customerName,
+          email: invoice.customerEmail,
+          phone: invoice.customerPhone,
+          address: invoice.customerAddress,
+          city: invoice.customerCity,
+          state: invoice.customerState,
+          pincode: invoice.customerPincode,
+          gstin: invoice.customerGstin,
+        });
         if (invoice.customerId) {
           setSelectedCustomerId(invoice.customerId);
           const customerRes = await fetch(`/api/customers/${invoice.customerId}`);
@@ -146,7 +208,7 @@ function InvoiceGeneratorContent() {
       if (sellersRes.ok) {
         const sellersData = await sellersRes.json();
         setSellers(sellersData);
-        if (sellersData.length > 0) {
+        if (!invoiceId && sellersData.length > 0) {
           const defaultSeller = sellersData.find((s: Seller) => s.isDefault) || sellersData[0];
           if (defaultSeller._id) {
             setSelectedSellerId(defaultSeller._id);
@@ -161,41 +223,8 @@ function InvoiceGeneratorContent() {
     }
   };
 
-  const searchSellers = async (query: string) => {
-    const res = await fetch(`/api/sellers?search=${encodeURIComponent(query)}`);
-    const data = await res.json();
-    return data.map((s: Seller) => ({
-      value: s._id,
-      label: s.businessName,
-    }));
-  };
-
-  const searchCustomers = async (query: string) => {
-    const res = await fetch(`/api/customers?search=${encodeURIComponent(query)}`);
-    const data = await res.json();
-    return data.map((c: Customer) => ({
-      value: c._id,
-      label: c.name,
-      phone: c.phone
-    }));
-  };
-
-  const searchProducts = async (query: string) => {
-    const res = await fetch(`/api/products?search=${encodeURIComponent(query)}`);
-    const data = await res.json();
-    return data.map((p: Product) => ({
-      value: p._id,
-      label: p.name,
-      original: p, // Pass full object to handle selection
-    }));
-  };
-
-  const generateInvoiceNumber = () => {
-    const timestamp = Date.now();
-    setInvoiceNumber(`INV-${timestamp}`);
-  };
-
   const handleCustomerSelect = async (customerId: string) => {
+    setChosenPlaceOfSupply("");
     setSelectedCustomerId(customerId);
     if (customerId) {
       const res = await fetch(`/api/customers/${customerId}`);
@@ -210,6 +239,7 @@ function InvoiceGeneratorContent() {
 
   const handleSellerSelect = async (sellerId: string) => {
     setSelectedSellerId(sellerId);
+    setSellerChanged(true);
     if (sellerId) {
       const existing = sellers.find(s => s._id === sellerId);
       if (existing) {
@@ -244,73 +274,62 @@ function InvoiceGeneratorContent() {
     ]);
   };
 
-  const updateItem = (index: number, field: keyof InvoiceItem, value: string | number) => {
+  const updateItem = (index: number, field: keyof InvoiceItem, value: string | number | string[]) => {
     const newItems = [...items];
     newItems[index] = { ...newItems[index], [field]: value };
 
+    // A renamed item is no longer the product that was picked
+    if (field === "name") newItems[index].productId = undefined;
+
     // Recalculate total
     if (field === "quantity" || field === "price" || field === "gst") {
-      const item = newItems[index];
-      const itemTotal = item.price * item.quantity;
-      const itemGst = (itemTotal * item.gst) / 100;
-      newItems[index].total = itemTotal + itemGst;
+      newItems[index].total = calculateLineTotal(newItems[index]);
     }
 
     setItems(newItems);
   };
 
-  const handleProductSelect = async (index: number, productId: string) => {
-    if (!productId) return;
+  const findProduct = (name: string) =>
+    products.find((p) => normalizeName(p.name) === normalizeName(name));
 
-    // Try to find in local products first
-    let product = products.find(p => p._id === productId);
+  const handleProductSelect = (index: number, product: Product) => {
+    const newItems = [...items];
+    newItems[index] = {
+      ...newItems[index],
+      productId: product._id,
+      name: product.name,
+      price: product.price,
+      gst: product.gst,
+      hsnCode: product.hsnCode,
+      description: "",
+      includes: [...(product.includes || [])],
+    };
+    newItems[index].total = calculateLineTotal(newItems[index]);
+    setItems(newItems);
+  };
 
-    // If not found, fetch it
-    if (!product) {
-      const res = await fetch(`/api/products/${productId}`);
-      if (res.ok) {
-        product = await res.json();
-      }
-    }
-
-    if (product) {
-      const newItems = [...items];
-      newItems[index] = {
-        ...newItems[index],
-        name: product.name,
-        price: product.price,
-        gst: product.gst,
-        hsnCode: product.hsnCode,
-        description: "",
-      };
-
-      // Recalculate total
-      const itemTotal = product.price * newItems[index].quantity;
-      const itemGst = (itemTotal * product.gst) / 100;
-      newItems[index].total = itemTotal + itemGst;
-
-      setItems(newItems);
+  const saveIncludesToProduct = async (product: Product, includes: string[] | undefined) => {
+    try {
+      const res = await fetch(`/api/products/${product._id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ includes: cleanIncludes(includes) }),
+      });
+      if (!res.ok) throw new Error("Failed to update product");
+      const updated: Product = await res.json();
+      setProducts((prev) => prev.map((p) => (p._id === updated._id ? updated : p)));
+      toast({ title: "Success", description: `Included items saved to ${updated.name}` });
+    } catch {
+      toast({
+        title: "Error",
+        description: "Failed to save included items to the product",
+        variant: "destructive",
+      });
     }
   };
 
   const removeItem = (index: number) => {
     setItems(items.filter((_, i) => i !== index));
-  };
-
-  const calculateTotals = () => {
-    const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-    const totalGst = items.reduce(
-      (sum, item) => sum + (item.price * item.quantity * item.gst) / 100,
-      0
-    );
-    let discountAmount = 0;
-    if (discountType === "flat") {
-      discountAmount = discountValue || 0;
-    } else if (discountType === "percentage") {
-      discountAmount = (subtotal * (discountValue || 0)) / 100;
-    }
-    const grandTotal = Math.max(0, subtotal + totalGst - discountAmount);
-    return { subtotal, totalGst, grandTotal };
   };
 
   const handleAiFill = async () => {
@@ -338,44 +357,36 @@ function InvoiceGeneratorContent() {
       const data = await response.json();
 
       // Fill buyer information
-      if (data.buyer) {
-        if (data.buyer.needsNewCustomer) {
-          // Create new customer
-          const customerRes = await fetch("/api/customers", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(data.buyer),
-          });
-          if (customerRes.ok) {
-            const newCustomer = await customerRes.json();
-            setCustomers([...customers, newCustomer]);
-            if (newCustomer._id) {
-              setSelectedCustomerId(newCustomer._id);
-              setSelectedCustomer(newCustomer);
-            }
-          }
-        } else {
-          // Find existing customer
-          const existingCustomer = customers.find(
-            (c) => c.name.toLowerCase() === data.buyer.name.toLowerCase()
-          );
-          if (existingCustomer && existingCustomer._id) {
-            setSelectedCustomerId(existingCustomer._id);
-            setSelectedCustomer(existingCustomer);
-          }
-        }
+      if (data.buyer?.customerId) {
+        await handleCustomerSelect(data.buyer.customerId);
+      } else if (data.buyer?.name) {
+        const customerRes = await fetch("/api/customers", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data.buyer),
+        });
+        if (!customerRes.ok) throw new Error("Failed to create customer");
+        const newCustomer = await customerRes.json();
+        setChosenPlaceOfSupply("");
+        setSelectedCustomerId(newCustomer._id);
+        setSelectedCustomer(newCustomer);
       }
 
       // Fill products
       if (data.products && data.products.length > 0) {
         setItems(
-          data.products.map((product: { name: string; quantity?: number; price?: number; gst?: number; hsnCode?: string }) => ({
+          data.products.map((product: { name: string; quantity?: number; price?: number; gst?: number; hsnCode?: string; includes?: string[] }) => ({
             name: product.name,
             quantity: product.quantity || 1,
             price: product.price || 0,
             gst: product.gst || 0,
             hsnCode: product.hsnCode || "",
-            total: (product.price || 0) * (product.quantity || 1) * (1 + (product.gst || 0) / 100),
+            includes: product.includes || [],
+            total: calculateLineTotal({
+              quantity: product.quantity || 1,
+              price: product.price || 0,
+              gst: product.gst || 0,
+            }),
           }))
         );
       }
@@ -423,8 +434,16 @@ function InvoiceGeneratorContent() {
       return;
     }
 
-    const { subtotal, totalGst, grandTotal } = calculateTotals();
+    if (items.some((item) => !item.name.trim() || item.quantity < 1)) {
+      toast({
+        title: "Error",
+        description: "Every item needs a name and a quantity of at least 1",
+        variant: "destructive",
+      });
+      return;
+    }
 
+    setSaving(true);
     try {
       const url = invoiceId ? `/api/invoices/${invoiceId}` : "/api/invoices";
       const method = invoiceId ? "PUT" : "POST";
@@ -433,8 +452,12 @@ function InvoiceGeneratorContent() {
         method: method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          invoiceNumber,
-          customerId: selectedCustomerId,
+          // Left out for automatic numbers: the server gives the next free one
+          invoiceNumber: invoiceId || numberEdited ? invoiceNumber : undefined,
+          placeOfSupply: gst.placeOfSupply,
+          reverseCharge,
+          customerId: selectedCustomerId || undefined,
+          sellerId: !invoiceId || sellerChanged ? selectedSellerId || undefined : undefined,
           customerName: selectedCustomer.name,
           customerEmail: selectedCustomer.email,
           customerPhone: formatPhoneNumber(selectedCustomer.phone),
@@ -443,9 +466,6 @@ function InvoiceGeneratorContent() {
           customerState: selectedCustomer.state,
           customerPincode: selectedCustomer.pincode,
           customerGstin: selectedCustomer.gstin,
-          subtotal,
-          totalGst,
-          grandTotal,
           items,
           invoiceDate,
           dueDate,
@@ -460,9 +480,13 @@ function InvoiceGeneratorContent() {
       });
 
       if (response.ok) {
+        const { newProducts = [] }: { newProducts?: string[] } = await response.json();
         toast({
           title: "Success",
-          description: "Invoice saved successfully!",
+          description:
+            newProducts.length > 0
+              ? `Invoice saved. Added to Products: ${newProducts.join(", ")}`
+              : "Invoice saved successfully!",
         });
 
         if (!invoiceId) {
@@ -470,24 +494,60 @@ function InvoiceGeneratorContent() {
           setItems([]);
           setSelectedCustomerId("");
           setSelectedCustomer(null);
-          generateInvoiceNumber();
+          setNumberEdited(false);
+          setSavedCount((count) => count + 1);
+          setChosenPlaceOfSupply("");
+          setReverseCharge(false);
           setStatus("draft");
+          setDueDate("");
+          setNotes("");
+          setAiInput("");
+          setDiscountName("");
+          setDiscountDescription("");
+          setDiscountType("flat");
+          setDiscountValue(0);
+          if (newProducts.length > 0) {
+            const productsRes = await fetch("/api/products");
+            if (productsRes.ok) setProducts(await productsRes.json());
+          }
         } else {
           router.push("/invoice"); // Redirect to tracker after edit
         }
       } else {
-        throw new Error("Failed to save invoice");
+        const { error } = await response.json().catch(() => ({ error: "" }));
+        throw new Error(error || "Failed to save invoice");
       }
-    } catch {
+    } catch (error) {
       toast({
         title: "Error",
-        description: "Failed to save invoice",
+        description: error instanceof Error ? error.message : "Failed to save invoice",
         variant: "destructive",
       });
+    } finally {
+      setSaving(false);
     }
   };
 
-  const { subtotal, totalGst, grandTotal } = calculateTotals();
+  const gst = resolveGst(selectedSeller, selectedCustomer, {
+    placeOfSupply: chosenPlaceOfSupply,
+    reverseCharge,
+  });
+  const isRegistered = gst.taxType !== "none";
+  // What the invoice will contain; typed GST rates stay in the form if the seller has no GSTIN
+  const invoiceItems = items.map((item) => {
+    const taxed = { ...item, gst: isRegistered ? item.gst : 0 };
+    return {
+      ...taxed,
+      includes: cleanIncludes(item.includes),
+      total: calculateLineTotal(taxed, gst),
+    };
+  });
+  const { subtotal, discountAmount, totalGst, grandTotal } = calculateInvoiceTotals(
+    invoiceItems,
+    discountType,
+    discountValue,
+    gst
+  );
 
   if (loading) {
     return (
@@ -584,8 +644,18 @@ function InvoiceGeneratorContent() {
                     <Label>Invoice Number</Label>
                     <Input
                       value={invoiceNumber}
-                      onChange={(e) => setInvoiceNumber(e.target.value)}
+                      onChange={(e) => {
+                        setInvoiceNumber(e.target.value);
+                        setNumberEdited(e.target.value !== "");
+                      }}
                     />
+                    {!invoiceId && (
+                      <p className="text-xs text-muted-foreground">
+                        {numberEdited
+                          ? "Clear this box to go back to automatic numbering."
+                          : "Next number in this seller's series. You can type your own."}
+                      </p>
+                    )}
                   </div>
 
                   <div className="space-y-2">
@@ -652,26 +722,62 @@ function InvoiceGeneratorContent() {
                     </div>
                   </div>
 
+                  {isRegistered ? (
+                    <div className="space-y-2">
+                      <Label>Place of Supply</Label>
+                      <Select value={gst.placeOfSupply || ""} onValueChange={setChosenPlaceOfSupply}>
+                        <SelectTrigger aria-label="Place of supply">
+                          <SelectValue placeholder="Select state" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {GST_STATE_LIST.map(({ code, name }) => (
+                            <SelectItem key={code} value={code}>
+                              {name} ({code})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <p className="text-xs text-muted-foreground">
+                        {!gst.taxType
+                          ? "Add a valid GSTIN or state to the seller, so GST can be worked out."
+                          : gst.taxType === "intra"
+                            ? "Same state as the seller: CGST + SGST."
+                            : `${GST_STATES[gst.placeOfSupply || ""]} is a different state from the seller: IGST.`}
+                      </p>
+                      <label className="flex cursor-pointer items-center gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={reverseCharge}
+                          onChange={(e) => setReverseCharge(e.target.checked)}
+                          className="h-4 w-4 accent-primary"
+                        />
+                        Reverse charge (the customer pays the GST)
+                      </label>
+                    </div>
+                  ) : (
+                    <p className="rounded border bg-muted/30 p-2 text-xs text-muted-foreground">
+                      {selectedSeller
+                        ? "This seller has no GSTIN, so no GST is charged. If the business is registered, add its GSTIN in Profiles."
+                        : "Select a seller. GST is only charged when the seller has a GSTIN."}
+                    </p>
+                  )}
+
                   <div className="space-y-2">
                     <Label>Items</Label>
                     <div className="space-y-2">
-                      {items.map((item, index) => (
+                      {items.map((item, index) => {
+                        const product = findProduct(item.name);
+                        return (
                         <div key={index} className="flex gap-2 items-end border p-2 rounded">
                           <div className="flex-1 space-y-1">
-                            <AsyncCombobox
-                              label="Product"
-                              fetcher={searchProducts}
+                            <ProductNameInput
                               value={item.name}
-                              onSelect={(val) => handleProductSelect(index, val)}
-                              onCreate={(query) => {
-                                setNewProductName(query);
-                                onOpenProductModal();
-                              }}
-                              placeholder="Select or add product..."
-                              className="w-full"
+                              products={products}
+                              onChange={(name) => updateItem(index, "name", name)}
+                              onSelect={(product) => handleProductSelect(index, product)}
                             />
 
-                             <div className="grid grid-cols-3 gap-2 mt-2">
+                            <div className="grid grid-cols-2 gap-2 mt-2">
                               <Input
                                 type="number"
                                 placeholder="Qty"
@@ -688,13 +794,21 @@ function InvoiceGeneratorContent() {
                                   updateItem(index, "price", Number(e.target.value))
                                 }
                               />
+                              {isRegistered && (
+                                <Input
+                                  type="number"
+                                  placeholder="GST %"
+                                  aria-label="GST %"
+                                  value={item.gst}
+                                  onChange={(e) =>
+                                    updateItem(index, "gst", Number(e.target.value))
+                                  }
+                                />
+                              )}
                               <Input
-                                type="number"
-                                placeholder="GST %"
-                                value={item.gst}
-                                onChange={(e) =>
-                                  updateItem(index, "gst", Number(e.target.value))
-                                }
+                                placeholder="HSN/SAC"
+                                value={item.hsnCode || ""}
+                                onChange={(e) => updateItem(index, "hsnCode", e.target.value)}
                               />
                             </div>
                             <Input
@@ -704,6 +818,14 @@ function InvoiceGeneratorContent() {
                                 updateItem(index, "description", e.target.value)
                               }
                               className="mt-1 text-xs"
+                            />
+                            <IncludedItems
+                              value={item.includes || []}
+                              packageItems={product && (product.includes || [])}
+                              onChange={(includes) => updateItem(index, "includes", includes)}
+                              onSaveToProduct={() =>
+                                product && saveIncludesToProduct(product, item.includes)
+                              }
                             />
                           </div>
                           <Button
@@ -715,7 +837,8 @@ function InvoiceGeneratorContent() {
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         </div>
-                      ))}
+                        );
+                      })}
                       <Button variant="outline" onClick={addItem} className="w-full">
                         <Plus className="mr-2 h-4 w-4" />
                         Add Item
@@ -798,18 +921,26 @@ function InvoiceGeneratorContent() {
                       <span>Subtotal:</span>
                       <span>{formatCurrency(subtotal)}</span>
                     </div>
-                    <div className="flex justify-between">
-                      <span>GST:</span>
-                      <span>{formatCurrency(totalGst)}</span>
-                    </div>
+                    {discountAmount > 0 && (
+                      <div className="flex justify-between">
+                        <span>Discount:</span>
+                        <span>-{formatCurrency(discountAmount)}</span>
+                      </div>
+                    )}
+                    {isRegistered && (
+                      <div className="flex justify-between">
+                        <span>GST:</span>
+                        <span>{formatCurrency(totalGst)}</span>
+                      </div>
+                    )}
                     <div className="flex justify-between font-bold text-lg">
                       <span>Grand Total:</span>
                       <span>{formatCurrency(grandTotal)}</span>
                     </div>
                   </div>
 
-                  <Button onClick={handleSave} className="w-full">
-                    Save Invoice
+                  <Button onClick={handleSave} disabled={saving} className="w-full">
+                    {saving ? "Saving..." : "Save Invoice"}
                   </Button>
                 </CardContent>
               </Card>
@@ -824,7 +955,10 @@ function InvoiceGeneratorContent() {
               dueDate={dueDate}
               seller={selectedSeller || undefined}
               buyer={selectedCustomer || undefined}
-              items={items}
+              items={invoiceItems}
+              taxType={gst.taxType}
+              placeOfSupply={gst.placeOfSupply}
+              reverseCharge={gst.reverseCharge}
               subtotal={subtotal}
               totalGst={totalGst}
               grandTotal={grandTotal}
@@ -850,13 +984,6 @@ function InvoiceGeneratorContent() {
           initialName={newCustomerName}
           onSuccess={(customer) => {
             handleCustomerSelect(customer._id!);
-          }}
-        />
-
-        <ProductDialog
-          initialName={newProductName}
-          onSuccess={(product) => {
-            setProducts([...products, product]);
           }}
         />
       </div>

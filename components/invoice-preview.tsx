@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Download, Printer } from "lucide-react";
 import { useReactToPrint } from "react-to-print";
 import { useRef } from "react";
-import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
+import { GST_STATES, TaxType, localTaxName } from "@/lib/gst";
+import { createInvoicePdf } from "@/lib/invoice-pdf";
 import {
   Tooltip,
   TooltipContent,
@@ -23,10 +23,12 @@ interface InvoiceItem {
   total: number;
   hsnCode?: string;
   description?: string;
+  includes?: string[];
 }
 
 export interface InvoiceCustomizationData {
   logoUrl?: string;
+  signatureUrl?: string;
   businessName?: string;
   tagline?: string;
   primaryColor?: string;
@@ -84,6 +86,9 @@ interface InvoicePreviewProps {
   discountDescription?: string;
   discountType?: "flat" | "percentage";
   discountValue?: number;
+  taxType?: TaxType;
+  placeOfSupply?: string;
+  reverseCharge?: boolean;
   customization?: InvoiceCustomizationData;
   showActions?: boolean;
   className?: string;
@@ -114,6 +119,9 @@ export function InvoicePreview({
   discountDescription,
   discountType,
   discountValue = 0,
+  taxType,
+  placeOfSupply,
+  reverseCharge,
   customization,
   showActions = true,
   className,
@@ -139,25 +147,8 @@ export function InvoicePreview({
     if (!invoiceRef.current) return;
 
     try {
-      const canvas = await html2canvas(invoiceRef.current, {
-        scale: 2,
-        useCORS: true,
-        logging: false,
-      });
-      const imgData = canvas.toDataURL("image/png");
-
-      // A5 dimensions in mm: 148 x 210
-      const pdf = new jsPDF("p", "mm", "a5");
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-
-      // Calculate dimensions to fit width while maintaining aspect ratio
-      const imgWidth = canvas.width;
-      const imgHeight = canvas.height;
-      const ratio = pdfWidth / imgWidth;
-      const finalHeight = imgHeight * ratio;
-
-      pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, finalHeight);
-      pdf.save(`invoice-${invoiceNumber}.pdf`);
+      const pdf = await createInvoicePdf(invoiceRef.current);
+      pdf.save(`invoice-${invoiceNumber.replace(/\//g, "-")}.pdf`);
     } catch (error) {
       console.error("Error generating PDF:", error);
     }
@@ -169,6 +160,25 @@ export function InvoicePreview({
       discountAmount = discountValue;
     } else if (discountType === "percentage") {
       discountAmount = (subtotal * discountValue) / 100;
+    }
+    discountAmount = Math.min(discountAmount, subtotal);
+  }
+
+  // Invoices made before the tax split was added have no taxType
+  const isTaxInvoice = taxType === "intra" || taxType === "inter";
+  const showGst = taxType !== "none";
+  const rates = Array.from(new Set(items.map((item) => item.gst).filter((rate) => rate > 0)));
+  // Name the rate in the totals only when the whole invoice uses one rate
+  const rateLabel = (share: number) => (rates.length === 1 ? ` (${rates[0] / share}%)` : "");
+  let taxLines: [string, number][] = [];
+  if (showGst && !reverseCharge) {
+    if (taxType === "intra") {
+      taxLines = [
+        [`CGST${rateLabel(2)}`, totalGst / 2],
+        [`${localTaxName(placeOfSupply)}${rateLabel(2)}`, totalGst / 2],
+      ];
+    } else {
+      taxLines = [[taxType === "inter" ? `IGST${rateLabel(1)}` : "GST Total", totalGst]];
     }
   }
 
@@ -191,10 +201,11 @@ export function InvoicePreview({
     showSocialLinks: true,
     showPoweredBy: true,
     thankYouMessage: "Thank you for your business!",
-    notes: notes || "Create professional invoices effortlessly with Smart Invoice AI.",
+    notes: "Create professional invoices effortlessly with Smart Invoice AI.",
     website: "www.smartinvoice.ai",
     socialLinks: "@smartinvoiceai",
     logoUrl: "",
+    signatureUrl: "",
     tagline: "",
   };
 
@@ -232,7 +243,7 @@ export function InvoicePreview({
           className="text-base font-extrabold tracking-wider uppercase"
           style={{ color: c.primaryColor }}
         >
-          Invoice
+          {isTaxInvoice ? "Tax Invoice" : "Invoice"}
         </h1>
         <p className="text-[11px] font-bold text-gray-500">#{invoiceNumber}</p>
         {invoiceDate && (
@@ -369,7 +380,7 @@ export function InvoicePreview({
     }
 
     return (
-      <div className="pt-3 pb-3 mt-auto w-full flex flex-col gap-1.5">
+      <div data-pdf-keep className="pt-3 pb-3 mt-auto w-full flex flex-col gap-1.5">
         <div className="h-[2px] w-full mb-1" style={{ backgroundColor: c.primaryColor }} />
         {footerContent}
         {poweredByNode}
@@ -386,18 +397,8 @@ export function InvoicePreview({
     (seller?.email && c.showEmail) ||
     (c.website && c.showWebsite);
 
-  if (!showActions) {
-    return (
-      <div
-        ref={invoiceRef}
-        className={cn(
-          "bg-white text-black p-4 shadow-md flex flex-col h-full aspect-[148/210] space-y-2 text-[11px] select-none print:shadow-none print:p-0 print:w-full print:h-auto print:aspect-auto print:max-w-none print:min-h-0",
-          className
-        )}
-        style={{
-          boxSizing: "border-box",
-        }}
-      >
+  const sheet = (
+    <>
         {/* Header Section */}
         {renderHeader()}
 
@@ -436,6 +437,14 @@ export function InvoicePreview({
             )}
             {buyer?.phone && <p className="text-gray-600">Ph: {buyer.phone}</p>}
             {buyer?.email && <p className="text-gray-600">{buyer.email}</p>}
+            {isTaxInvoice && placeOfSupply && (
+              <p className="text-gray-600">
+                Place of Supply: {GST_STATES[placeOfSupply]} ({placeOfSupply})
+              </p>
+            )}
+            {isTaxInvoice && (
+              <p className="text-gray-600">Reverse Charge: {reverseCharge ? "Yes" : "No"}</p>
+            )}
           </div>
 
           {/* Right: Seller (From) */}
@@ -488,7 +497,7 @@ export function InvoicePreview({
         </div>
 
         {/* Items Table - Takes available space */}
-        <div className="pt-1">
+        <div className={cn("pt-1", showActions && "min-h-[300px]")}>
           <table className="w-full border-collapse">
             <thead>
               <tr
@@ -498,7 +507,7 @@ export function InvoicePreview({
                 <th className="py-1 px-2 rounded-l">Description</th>
                 <th className="text-center py-1 w-10">Qty</th>
                 <th className="text-right py-1 w-20">Price</th>
-                <th className="text-right py-1 w-12">GST</th>
+                {showGst && <th className="text-right py-1 w-12">GST</th>}
                 <th className="text-right py-1 w-20 pr-2 rounded-r">Total</th>
               </tr>
             </thead>
@@ -514,9 +523,16 @@ export function InvoicePreview({
                         {item.description}
                       </p>
                     )}
+                    {item.includes && item.includes.length > 0 && (
+                      <ul className="mt-0.5 text-[8px] text-gray-600 leading-snug">
+                        {item.includes.map((entry, i) => (
+                          <li key={i}>• {entry}</li>
+                        ))}
+                      </ul>
+                    )}
                     {item.hsnCode && (
                       <p className="text-[8px] text-gray-400 mt-0.5">
-                        HSN: {item.hsnCode}
+                        HSN/SAC: {item.hsnCode}
                       </p>
                     )}
                   </td>
@@ -526,9 +542,11 @@ export function InvoicePreview({
                   <td className="text-right py-1 align-top text-gray-800 text-[10px]">
                     {formatCurrency(item.price)}
                   </td>
-                  <td className="text-right py-1 align-top text-gray-800 text-[10px]">
-                    {item.gst}%
-                  </td>
+                  {showGst && (
+                    <td className="text-right py-1 align-top text-gray-800 text-[10px]">
+                      {item.gst}%
+                    </td>
+                  )}
                   <td className="text-right py-1 pr-2 align-top font-semibold text-gray-900 text-[10px]">
                     {formatCurrency(item.total)}
                   </td>
@@ -554,9 +572,9 @@ export function InvoicePreview({
                   <td className="text-right py-1 align-top text-[10px] text-red-600">
                     {discountType === "percentage" ? `${discountValue}%` : "Flat"}
                   </td>
-                  <td className="text-right py-1 align-top text-[10px] text-red-600">
-                    -
-                  </td>
+                  {showGst && (
+                    <td className="text-right py-1 align-top text-[10px] text-red-600">-</td>
+                  )}
                   <td className="text-right py-1 pr-2 align-top font-semibold text-[10px] text-red-600">
                     -{formatCurrency(discountAmount)}
                   </td>
@@ -567,9 +585,15 @@ export function InvoicePreview({
         </div>
 
         {/* Bottom Section: Custom Field & Totals */}
-        <div className="flex justify-between items-start border-t pt-1.5 mt-1">
-          {/* Left: Custom Field */}
-          <div className="w-1/2 pr-6">
+        <div
+          data-pdf-keep
+          className={cn(
+            "flex justify-between items-start border-t pt-1.5",
+            showActions ? "mt-10" : "mt-1"
+          )}
+        >
+          {/* Left: Custom Field & Notes */}
+          <div className="w-1/2 pr-6 space-y-1">
             {customField && (
               <div className="bg-gray-50/80 p-1.5 rounded border border-gray-100">
                 <h4 className="font-bold text-[8px] uppercase tracking-wider text-gray-500 mb-0.5">
@@ -577,6 +601,16 @@ export function InvoicePreview({
                 </h4>
                 <p className="whitespace-pre-wrap text-[8px] text-gray-700 leading-tight">
                   {customField}
+                </p>
+              </div>
+            )}
+            {notes && (
+              <div className="p-1.5">
+                <h4 className="font-bold text-[8px] uppercase tracking-wider text-gray-500 mb-0.5">
+                  Notes
+                </h4>
+                <p className="whitespace-pre-wrap text-[8px] text-gray-700 leading-tight">
+                  {notes}
                 </p>
               </div>
             )}
@@ -588,25 +622,69 @@ export function InvoicePreview({
               <span>Subtotal</span>
               <span>{formatCurrency(subtotal)}</span>
             </div>
-            <div className="flex justify-between text-gray-500">
-              <span>GST Total</span>
-              <span>{formatCurrency(totalGst)}</span>
-            </div>
             {discountAmount > 0 && (
               <div className="flex justify-between text-red-600">
                 <span>Discount</span>
                 <span>-{formatCurrency(discountAmount)}</span>
               </div>
             )}
+            {discountAmount > 0 && showGst && (
+              <div className="flex justify-between text-gray-500">
+                <span>Taxable Value</span>
+                <span>{formatCurrency(subtotal - discountAmount)}</span>
+              </div>
+            )}
+            {taxLines.map(([label, amount]) => (
+              <div key={label} className="flex justify-between text-gray-500">
+                <span>{label}</span>
+                <span>{formatCurrency(amount)}</span>
+              </div>
+            ))}
             <div className="border-t border-gray-300 pt-0.5 flex justify-between font-bold text-[10px] text-gray-900">
               <span>Grand Total</span>
               <span>{formatCurrency(grandTotal)}</span>
             </div>
+            {reverseCharge && (
+              <p className="pt-0.5 text-[8px] text-gray-600">
+                GST is payable by the customer under reverse charge.
+              </p>
+            )}
           </div>
         </div>
 
+        {/* Signature: needed on tax invoices, optional otherwise */}
+        {(isTaxInvoice || c.signatureUrl) && (
+          <div data-pdf-keep className="flex justify-end pt-2">
+            <div className="w-2/5 text-center text-[8px] text-gray-600">
+              <p>For {seller?.businessName || c.businessName}</p>
+              <div className="flex h-9 items-center justify-center">
+                {c.signatureUrl && (
+                  <img src={c.signatureUrl} alt="Signature" className="max-h-9 max-w-full object-contain" />
+                )}
+              </div>
+              <p className="border-t border-gray-300 pt-0.5">Authorised Signatory</p>
+            </div>
+          </div>
+        )}
+
         {/* Footer Section */}
         {renderFooter()}
+    </>
+  );
+
+  if (!showActions) {
+    return (
+      <div
+        ref={invoiceRef}
+        className={cn(
+          "bg-white text-black p-4 shadow-md flex flex-col h-full aspect-[148/210] space-y-2 text-[11px] select-none print:shadow-none print:p-0 print:w-full print:h-auto print:aspect-auto print:max-w-none print:min-h-0",
+          className
+        )}
+        style={{
+          boxSizing: "border-box",
+        }}
+      >
+        {sheet}
       </div>
     );
   }
@@ -662,215 +740,7 @@ export function InvoicePreview({
             boxSizing: "border-box",
           }}
         >
-          {/* Header Section */}
-          {renderHeader()}
-
-          {/* Customer & Seller Details */}
-          <div className="grid grid-cols-2 gap-4 pt-1">
-            {/* Left: Customer (Bill To) */}
-            <div className="text-left space-y-0.5">
-              <h3 className="text-[8px] font-extrabold uppercase tracking-wider text-gray-400">
-                Bill To
-              </h3>
-              {buyer?.name && (
-                <p className="font-bold text-[10px] capitalize text-gray-900">
-                  {buyer.name}
-                </p>
-              )}
-              {buyer?.address && (
-                <p className="text-gray-700 leading-tight">{buyer.address}</p>
-              )}
-              {(buyer?.city || buyer?.state || buyer?.pincode) && (
-                <p className="text-gray-700 leading-tight">
-                  {[
-                    buyer.city,
-                    buyer.state
-                      ? buyer.city
-                        ? `, ${buyer.state}`
-                        : buyer.state
-                      : "",
-                    buyer.pincode ? ` - ${buyer.pincode}` : "",
-                  ]
-                    .filter(Boolean)
-                    .join("")}
-                </p>
-              )}
-              {buyer?.gstin && (
-                <p className="text-gray-600 font-medium">GSTIN: {buyer.gstin}</p>
-              )}
-              {buyer?.phone && <p className="text-gray-600">Ph: {buyer.phone}</p>}
-              {buyer?.email && <p className="text-gray-600">{buyer.email}</p>}
-            </div>
-
-            {/* Right: Seller (From) */}
-            <div className="text-right space-y-0.5">
-              {hasSellerDetails && (
-                <>
-                  <h3 className="text-[8px] font-extrabold uppercase tracking-wider text-gray-400">
-                    From
-                  </h3>
-                  {c.showBusinessName && seller?.businessName && (
-                    <p className="font-bold text-[10px] capitalize text-gray-900">
-                      {seller.businessName}
-                    </p>
-                  )}
-                  {c.showAddress && seller?.address && (
-                    <p className="text-gray-700 leading-tight">{seller.address}</p>
-                  )}
-                  {c.showAddress && (seller?.city || seller?.state || seller?.pincode) && (
-                    <p className="text-gray-700 leading-tight">
-                      {[
-                        seller.city,
-                        seller.state
-                          ? seller.city
-                            ? `, ${seller.state}`
-                            : seller.state
-                          : "",
-                        seller.pincode ? ` - ${seller.pincode}` : "",
-                      ]
-                        .filter(Boolean)
-                        .join("")}
-                    </p>
-                  )}
-                  {seller?.gstin && (
-                    <p className="text-gray-600 font-medium">
-                      GSTIN: {seller.gstin}
-                    </p>
-                  )}
-                  {c.showPhone && seller?.phone && (
-                    <p className="text-gray-600">Ph: {seller.phone}</p>
-                  )}
-                  {c.showEmail && seller?.email && (
-                    <p className="text-gray-600">{seller.email}</p>
-                  )}
-                  {c.showWebsite && c.website && (
-                    <p className="text-gray-600">{c.website}</p>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
-
-          {/* Items Table */}
-          <div className="min-h-[300px] pt-1">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr
-                  className="text-left font-bold text-[9px] uppercase tracking-wider"
-                  style={{ backgroundColor: c.primaryColor, color: "#ffffff" }}
-                >
-                  <th className="py-1 px-2 rounded-l">Description</th>
-                  <th className="text-center py-1 w-10">Qty</th>
-                  <th className="text-right py-1 w-20">Price</th>
-                  <th className="text-right py-1 w-12">GST</th>
-                  <th className="text-right py-1 w-20 pr-2 rounded-r">Total</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {items.map((item, index) => (
-                  <tr key={index}>
-                    <td className="py-1 px-2">
-                      <p className="font-semibold text-gray-900 text-[10px]">
-                        {item.name}
-                      </p>
-                      {item.description && (
-                        <p className="text-[8px] text-gray-500 whitespace-pre-line mt-0.5">
-                          {item.description}
-                        </p>
-                      )}
-                      {item.hsnCode && (
-                        <p className="text-[8px] text-gray-400 mt-0.5">
-                          HSN: {item.hsnCode}
-                        </p>
-                      )}
-                    </td>
-                    <td className="text-center py-1 align-top text-gray-800 text-[10px]">
-                      {item.quantity}
-                    </td>
-                    <td className="text-right py-1 align-top text-gray-800 text-[10px]">
-                      {formatCurrency(item.price)}
-                    </td>
-                    <td className="text-right py-1 align-top text-gray-800 text-[10px]">
-                      {item.gst}%
-                    </td>
-                    <td className="text-right py-1 pr-2 align-top font-semibold text-gray-900 text-[10px]">
-                      {formatCurrency(item.total)}
-                    </td>
-                  </tr>
-                ))}
-
-                {/* Discount line item */}
-                {discountAmount > 0 && (
-                  <tr className="bg-red-50/30">
-                    <td className="py-1 px-2">
-                      <p className="font-semibold text-red-600 text-[10px]">
-                        Discount: {discountName || "Discount"}
-                      </p>
-                      {discountDescription && (
-                        <p className="text-[8px] text-red-500/80 whitespace-pre-line mt-0.5">
-                          {discountDescription}
-                        </p>
-                      )}
-                    </td>
-                    <td className="text-center py-1 align-top text-[10px] text-red-600">
-                      -
-                    </td>
-                    <td className="text-right py-1 align-top text-[10px] text-red-600">
-                      {discountType === "percentage" ? `${discountValue}%` : "Flat"}
-                    </td>
-                    <td className="text-right py-1 align-top text-[10px] text-red-600">
-                      -
-                    </td>
-                    <td className="text-right py-1 pr-2 align-top font-semibold text-[10px] text-red-600">
-                      -{formatCurrency(discountAmount)}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Bottom Section: Custom Field & Totals */}
-          <div className="flex justify-between items-start border-t pt-1.5 mt-10">
-            {/* Left: Custom Field */}
-            <div className="w-1/2 pr-6">
-              {customField && (
-                <div className="bg-gray-50/80 p-1.5 rounded border border-gray-100">
-                  <h4 className="font-bold text-[8px] uppercase tracking-wider text-gray-500 mb-0.5">
-                    Additional Details
-                  </h4>
-                  <p className="whitespace-pre-wrap text-[8px] text-gray-700 leading-tight">
-                    {customField}
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {/* Right: Totals */}
-            <div className="w-2/5 text-[9px] space-y-0.5">
-              <div className="flex justify-between text-gray-500">
-                <span>Subtotal</span>
-                <span>{formatCurrency(subtotal)}</span>
-              </div>
-              <div className="flex justify-between text-gray-500">
-                <span>GST Total</span>
-                <span>{formatCurrency(totalGst)}</span>
-              </div>
-              {discountAmount > 0 && (
-                <div className="flex justify-between text-red-600">
-                  <span>Discount</span>
-                  <span>-{formatCurrency(discountAmount)}</span>
-                </div>
-              )}
-              <div className="border-t border-gray-300 pt-0.5 flex justify-between font-bold text-[10px] text-gray-900">
-                <span>Grand Total</span>
-                <span>{formatCurrency(grandTotal)}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Footer Section */}
-          {renderFooter()}
+          {sheet}
         </div>
       </CardContent>
     </Card>

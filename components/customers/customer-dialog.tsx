@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { GST_STATE_LIST } from "@/lib/gst";
 import { useToast } from "@/hooks/use-toast";
 import { Customer } from "@/types";
 import { formatPhoneNumber } from "@/lib/utils";
@@ -183,9 +184,15 @@ export function CustomerDialog({ onSuccess, initialName }: CustomerDialogProps) 
                             <div className="space-y-2">
                                 <Label>State</Label>
                                 <Input
+                                    list="indian-states"
                                     value={formData.state}
                                     onChange={(e) => setFormData({ ...formData, state: e.target.value })}
                                 />
+                                <datalist id="indian-states">
+                                    {GST_STATE_LIST.map(({ code, name }) => (
+                                        <option key={code} value={name} />
+                                    ))}
+                                </datalist>
                             </div>
                             <div className="space-y-2">
                                 <Label>Pincode</Label>
