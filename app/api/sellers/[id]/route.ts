@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import Seller from "@/models/Seller";
+import SellerDesign from "@/models/SellerDesign";
 
 export async function GET(
   request: NextRequest,
@@ -141,6 +142,8 @@ export async function DELETE(
     if (!seller) {
       return NextResponse.json({ error: "Seller not found" }, { status: 404 });
     }
+
+    await SellerDesign.deleteOne({ userId: session.user.id, sellerId: params.id });
 
     return NextResponse.json(
       { message: "Seller deleted successfully" },

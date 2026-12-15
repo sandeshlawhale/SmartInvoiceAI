@@ -9,6 +9,7 @@ import { calculateInvoiceTotals } from "@/lib/invoice-totals";
 import { prepareItems, toSellerDetails } from "@/lib/invoice-input";
 import { resolveGst } from "@/lib/gst";
 import { invoiceNumberError, isDuplicateKeyError } from "@/lib/invoice-number";
+import { keepCurrentDesign } from "@/lib/design-store";
 import { addMissingProducts } from "@/lib/sync-products";
 
 // Fields copied as they are, and only when the request contains them
@@ -89,6 +90,13 @@ export async function PUT(
     const numberChanged =
       body.invoiceNumber !== undefined && body.invoiceNumber !== invoice.invoiceNumber;
 
+    // Drafts follow the seller's design until they are sent. After that, the
+    // design only changes with the seller or when the user asks for it.
+    const takesCurrentDesign =
+      body.useLatestDesign === true ||
+      (invoice.status === "draft" && body.items) ||
+      (body.sellerId && String(body.sellerId) !== String(invoice.sellerId));
+
     for (const field of PLAIN_FIELDS) {
       if (body[field] !== undefined) invoice.set(field, body[field]);
     }
@@ -146,6 +154,10 @@ export async function PUT(
         tax
       );
       invoice.set({ subtotal, totalGst, grandTotal });
+    }
+
+    if (takesCurrentDesign) {
+      invoice.set("designId", await keepCurrentDesign(session.user, invoice.sellerId));
     }
 
     await invoice.save();

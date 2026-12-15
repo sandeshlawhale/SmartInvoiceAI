@@ -3,7 +3,8 @@
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { DashboardLayout } from "@/components/layout/dashboard-layout";
-import { InvoicePreview, InvoiceCustomizationData } from "@/components/invoice-preview";
+import { InvoicePreview } from "@/components/invoice-preview";
+import type { InvoiceDesign } from "@/lib/invoice-design";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -106,7 +107,10 @@ function InvoiceGeneratorContent() {
   } | null>(null);
   const [customField, setCustomField] = useState("");
   const [status, setStatus] = useState<string>("draft");
-  const [customization, setCustomization] = useState<InvoiceCustomizationData | null>(null);
+  const [latestDesign, setLatestDesign] = useState<InvoiceDesign | null>(null);
+  // Invoices that were sent keep the design they were saved with
+  const [keptDesign, setKeptDesign] = useState<InvoiceDesign | null>(null);
+  const [useLatestDesign, setUseLatestDesign] = useState(false);
 
   // Discount form state
   const [discountName, setDiscountName] = useState("");
@@ -120,7 +124,6 @@ function InvoiceGeneratorContent() {
 
   useEffect(() => {
     fetchData();
-    fetchCustomization();
     if (invoiceId) {
       fetchInvoiceDetails(invoiceId);
     }
@@ -143,17 +146,29 @@ function InvoiceGeneratorContent() {
     };
   }, [invoiceId, numberEdited, loading, selectedSellerId, invoiceDate, savedCount]);
 
-  const fetchCustomization = async () => {
-    try {
-      const res = await fetch("/api/invoice-customization");
-      if (res.ok) {
-        const data = await res.json();
-        setCustomization(data);
-      }
-    } catch (error) {
-      console.error("Error loading invoice customization:", error);
-    }
-  };
+  // Each seller can have its own design
+  useEffect(() => {
+    if (loading) return;
+    let outdated = false;
+    fetch(`/api/invoice-customization?${new URLSearchParams({ sellerId: selectedSellerId })}`)
+      .then((res) => {
+        if (!res.ok) throw new Error(`Status ${res.status}`);
+        return res.json();
+      })
+      .then((design) => !outdated && setLatestDesign(design))
+      .catch((error) => {
+        console.error("Error loading the invoice design:", error);
+        if (outdated) return;
+        toast({
+          title: "Invoice design not loaded",
+          description: "The preview uses the default look. Reload the page to try again.",
+          variant: "destructive",
+        });
+      });
+    return () => {
+      outdated = true;
+    };
+  }, [loading, selectedSellerId, toast]);
 
   const fetchInvoiceDetails = async (id: string) => {
     try {
@@ -167,6 +182,10 @@ function InvoiceGeneratorContent() {
         setNotes(invoice.notes || "");
         setCustomField(invoice.customField || "");
         setStatus(invoice.status || "draft");
+        if (invoice.status !== "draft") {
+          const designRes = await fetch(`/api/invoices/${id}/design`);
+          if (designRes.ok) setKeptDesign(await designRes.json());
+        }
         setItems(invoice.items.map((item: InvoiceItem) => unlinkDefaultDates(item, invoiceDay)));
         setDiscountName(invoice.discountName || "");
         setDiscountDescription(invoice.discountDescription || "");
@@ -517,6 +536,7 @@ function InvoiceGeneratorContent() {
           customerPincode: selectedCustomer.pincode,
           customerGstin: selectedCustomer.gstin,
           customerShippingAddress: selectedCustomer.shippingAddress || "",
+          useLatestDesign,
           items,
           invoiceDate,
           dueDate,
@@ -578,6 +598,10 @@ function InvoiceGeneratorContent() {
       setSaving(false);
     }
   };
+
+  const keepsDesign = keptDesign !== null && !sellerChanged && !useLatestDesign;
+  const canUpdateDesign =
+    keepsDesign && latestDesign && JSON.stringify(keptDesign) !== JSON.stringify(latestDesign);
 
   const gst = resolveGst(selectedSeller, selectedCustomer, {
     placeOfSupply: chosenPlaceOfSupply,
@@ -1083,6 +1107,21 @@ function InvoiceGeneratorContent() {
 
           {/* Stays in view next to the form on wide screens */}
           <div className="min-w-0 xl:sticky xl:top-[84px] xl:max-h-[calc(100vh-100px)] xl:overflow-y-auto xl:rounded-xl">
+            {canUpdateDesign && (
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3">
+                <p className="text-[13px] text-muted-foreground">
+                  This invoice keeps the design it was saved with.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setUseLatestDesign(true)}
+                >
+                  Use latest design
+                </Button>
+              </div>
+            )}
             <InvoicePreview
               invoiceNumber={invoiceNumber}
               invoiceDate={invoiceDate}
@@ -1102,7 +1141,7 @@ function InvoiceGeneratorContent() {
               discountDescription={discountDescription}
               discountType={discountType}
               discountValue={discountValue}
-              customization={customization || undefined}
+              customization={(keepsDesign ? keptDesign : latestDesign) || undefined}
             />
           </div>
         </div>

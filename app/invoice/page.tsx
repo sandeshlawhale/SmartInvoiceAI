@@ -35,7 +35,8 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { InvoicePreview, InvoiceCustomizationData } from "@/components/invoice-preview";
+import { InvoicePreview } from "@/components/invoice-preview";
+import type { InvoiceDesign } from "@/lib/invoice-design";
 import { Textarea } from "@/components/ui/textarea";
 
 export default function InvoiceTrackerPage() {
@@ -50,7 +51,7 @@ export default function InvoiceTrackerPage() {
   const [invoiceToDelete, setInvoiceToDelete] = useState<string | null>(null);
   const [downloadingInvoice, setDownloadingInvoice] = useState<Invoice | null>(null);
   const [defaultSeller, setDefaultSeller] = useState<Seller | null>(null);
-  const [customization, setCustomization] = useState<InvoiceCustomizationData | null>(null);
+  const [designs, setDesigns] = useState<Record<string, InvoiceDesign>>({});
   const downloadRef = useRef<HTMLDivElement>(null);
   
   // Email states
@@ -68,18 +69,24 @@ export default function InvoiceTrackerPage() {
   useEffect(() => {
     fetchInvoices();
     fetchDefaultSeller();
-    fetchCustomization();
   }, []);
 
-  const fetchCustomization = async () => {
+  /** Gets the design an invoice was saved with. Without it, nothing is shown or sent. */
+  const loadDesign = async (invoice: Invoice): Promise<InvoiceDesign | null> => {
     try {
-      const response = await fetch("/api/invoice-customization");
-      if (response.ok) {
-        const data = await response.json();
-        setCustomization(data);
-      }
+      const response = await fetch(`/api/invoices/${invoice._id}/design`);
+      if (!response.ok) throw new Error(`Status ${response.status}`);
+      const design: InvoiceDesign = await response.json();
+      setDesigns((prev) => ({ ...prev, [invoice._id!]: design }));
+      return design;
     } catch (error) {
-      console.error("Error fetching customization:", error);
+      console.error("Error loading the invoice design:", error);
+      toast({
+        title: "Invoice not opened",
+        description: "Its design could not be loaded. Please try again.",
+        variant: "destructive",
+      });
+      return null;
     }
   };
 
@@ -155,11 +162,13 @@ export default function InvoiceTrackerPage() {
     router.push(`/invoice/generator?invoiceId=${id}`);
   };
 
-  const handleDownload = (invoice: Invoice) => {
-    setDownloadingInvoice(invoice);
+  const handleDownload = async (invoice: Invoice) => {
+    if (await loadDesign(invoice)) setDownloadingInvoice(invoice);
   };
 
   const handleSendEmailClick = async (invoice: Invoice) => {
+    const design = await loadDesign(invoice);
+    if (!design) return;
     setEmailInvoice(invoice);
     setEmailRecipient(invoice.customerEmail || "");
     setIsSendEmailOpen(true);
@@ -172,7 +181,7 @@ export default function InvoiceTrackerPage() {
       const response = await fetch("/api/settings/email");
       if (response.ok) {
         const settings = await response.json();
-        const bizName = invoice.sellerDetails?.businessName || customization?.businessName || defaultSeller?.businessName || "Smart Invoice AI";
+        const bizName = invoice.sellerDetails?.businessName || design.businessName || defaultSeller?.businessName || "Smart Invoice AI";
         
         const placeholders: Record<string, string> = {
           "{{customerName}}": invoice.customerName,
@@ -321,7 +330,8 @@ export default function InvoiceTrackerPage() {
     }
   };
 
-  const handlePreview = (invoice: Invoice) => {
+  const handlePreview = async (invoice: Invoice) => {
+    if (!(await loadDesign(invoice))) return;
     setSelectedInvoice(invoice);
     setIsPreviewOpen(true);
   };
@@ -355,7 +365,7 @@ export default function InvoiceTrackerPage() {
     taxType: invoice.taxType,
     placeOfSupply: invoice.placeOfSupply,
     reverseCharge: invoice.reverseCharge,
-    customization: customization || undefined,
+    customization: designs[invoice._id!],
   });
 
   const query = searchQuery.toLowerCase();

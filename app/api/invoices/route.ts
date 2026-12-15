@@ -10,6 +10,7 @@ import { calculateInvoiceTotals } from "@/lib/invoice-totals";
 import { InvoiceItemInput, prepareItems, toSellerDetails } from "@/lib/invoice-input";
 import { resolveGst } from "@/lib/gst";
 import { invoiceNumberError, isDuplicateKeyError, nextInvoiceNumber } from "@/lib/invoice-number";
+import { keepCurrentDesign } from "@/lib/design-store";
 import { addMissingProducts } from "@/lib/sync-products";
 
 interface InvoiceRequestBody {
@@ -156,6 +157,7 @@ export async function POST(request: NextRequest) {
       discountValue: body.discountValue,
       sellerId: seller?._id,
       sellerDetails: seller ? toSellerDetails(seller) : undefined,
+      designId: await keepCurrentDesign(session.user, seller?._id),
     };
 
     let invoice;

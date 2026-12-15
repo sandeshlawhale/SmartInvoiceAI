@@ -1,52 +1,42 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
+import { isValidObjectId } from "mongoose";
 import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
+import { getSellerDesign, keepDesignOfOlderInvoices } from "@/lib/design-store";
+import { readDesign } from "@/lib/invoice-design";
 import InvoiceCustomization from "@/models/InvoiceCustomization";
-import { completeDesign, readDesign } from "@/lib/invoice-design";
+import Seller from "@/models/Seller";
+import SellerDesign from "@/models/SellerDesign";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+function failure(action: string, error: unknown) {
+  console.error(`${action} invoice customization error:`, error);
+  const message = error instanceof Error ? error.message : "Internal server error";
+  return NextResponse.json({ error: message }, { status: 500 });
+}
+
+// With ?sellerId= these work on the design of that seller, without it on the shared one
+
+export async function GET(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
-
     if (!session?.user?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     await connectDB();
-
-    let customization = await InvoiceCustomization.findOne({ userId: session.user.id });
-
-    if (!customization) {
-      // Return default branding config
-      customization = new InvoiceCustomization({ userId: session.user.id });
-    }
-
-    // Drop a name that was filled in automatically, so the seller's name is used
-    if (
-      !customization.businessNameChosen &&
-      [session.user.name, "Smart Invoice AI"].includes(customization.businessName)
-    ) {
-      customization.businessName = "";
-    }
-
-    return NextResponse.json(completeDesign(customization.toObject()), { status: 200 });
-  } catch (error: unknown) {
-    console.error("Get invoice customization error:", error);
-    const errorMessage = error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json(
-      { error: errorMessage },
-      { status: 500 }
-    );
+    const sellerId = request.nextUrl.searchParams.get("sellerId");
+    return NextResponse.json(await getSellerDesign(session.user, sellerId));
+  } catch (error) {
+    return failure("Get", error);
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
-
     if (!session?.user?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -57,20 +47,48 @@ export async function POST(request: NextRequest) {
     }
 
     await connectDB();
+    const userId = session.user.id;
+    const sellerId = request.nextUrl.searchParams.get("sellerId");
 
-    const customization = await InvoiceCustomization.findOneAndUpdate(
-      { userId: session.user.id },
+    if (sellerId) {
+      if (!isValidObjectId(sellerId) || !(await Seller.exists({ _id: sellerId, userId }))) {
+        return NextResponse.json({ error: "Seller not found" }, { status: 404 });
+      }
+      // The first time, the seller starts with a copy of the shared design
+      const design = { ...(await getSellerDesign(session.user, sellerId)), ...changes };
+      await SellerDesign.updateOne({ userId, sellerId }, { $set: { design } }, { upsert: true });
+      return NextResponse.json(design);
+    }
+
+    await keepDesignOfOlderInvoices(session.user);
+    await InvoiceCustomization.updateOne(
+      { userId },
       { $set: { ...changes, ...("businessName" in changes && { businessNameChosen: true }) } },
-      { upsert: true, new: true, runValidators: true }
+      { upsert: true, runValidators: true }
     );
+    return NextResponse.json(await getSellerDesign(session.user));
+  } catch (error) {
+    return failure("Update", error);
+  }
+}
 
-    return NextResponse.json(completeDesign(customization.toObject()), { status: 200 });
-  } catch (error: unknown) {
-    console.error("Update invoice customization error:", error);
-    const errorMessage = error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json(
-      { error: errorMessage },
-      { status: 500 }
-    );
+/** Removes a seller's own design, so it uses the shared one again. */
+export async function DELETE(request: NextRequest) {
+  try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const sellerId = request.nextUrl.searchParams.get("sellerId");
+    if (!sellerId || !isValidObjectId(sellerId)) {
+      return NextResponse.json({ error: "Seller not found" }, { status: 404 });
+    }
+
+    await connectDB();
+    await SellerDesign.deleteOne({ userId: session.user.id, sellerId });
+    return NextResponse.json({ message: "The seller uses the shared design again" });
+  } catch (error) {
+    return failure("Delete", error);
   }
 }

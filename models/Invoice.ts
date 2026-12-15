@@ -32,6 +32,8 @@ export interface IInvoice extends Document {
   customerGstin?: string;
   customerShippingAddress?: string;
   sellerId?: mongoose.Types.ObjectId;
+  /** The SavedDesign this invoice looks like; older invoices have none */
+  designId?: mongoose.Types.ObjectId;
   sellerDetails?: {
     businessName: string;
     address?: string;
@@ -170,6 +172,10 @@ const InvoiceSchema: Schema = new Schema(
     sellerId: {
       type: Schema.Types.ObjectId,
       ref: "Seller",
+    },
+    designId: {
+      type: Schema.Types.ObjectId,
+      ref: "SavedDesign",
     },
     sellerDetails: {
       businessName: String,
