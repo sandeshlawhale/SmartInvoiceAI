@@ -18,17 +18,21 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { formatCurrency, formatPhoneNumber } from "@/lib/utils";
-import { Plus, Trash2, Sparkles } from "lucide-react";
+import { cn, formatCurrency, formatPhoneNumber } from "@/lib/utils";
+import { ChevronRight, Plus, Trash2, Sparkles } from "lucide-react";
 import type { Customer, Product, InvoiceItem, Seller } from "@/types";
+import { CollapsibleCard } from "@/components/ui/collapsible-card";
+import { IconAction } from "@/components/ui/icon-action";
+import { PageIntro } from "@/components/layout/list-page";
 import { AsyncCombobox } from "@/components/ui/async-combobox";
 import { SellerDialog } from "@/components/sellers/seller-dialog";
 import { CustomerDialog } from "@/components/customers/customer-dialog";
+import { ProductFormDialog } from "@/components/products/product-form-dialog";
 import { ProductNameInput } from "@/components/invoice/product-name-input";
 import { IncludedItems } from "@/components/invoice/included-items";
 import { calculateInvoiceTotals, calculateLineTotal } from "@/lib/invoice-totals";
 import { GST_STATE_LIST, GST_STATES, resolveGst } from "@/lib/gst";
-import { cleanIncludes, normalizeName } from "@/lib/product-utils";
+import { UNITS, cleanIncludes, normalizeName } from "@/lib/product-utils";
 import { useModalStore } from "@/store/useModalStore";
 
 // Defined outside the component so the comboboxes don't refetch on every render
@@ -53,7 +57,7 @@ const searchCustomers = async (query: string) => {
 
 export default function InvoiceGeneratorPage() {
   return (
-    <Suspense fallback={<div>Loading...</div>}>
+    <Suspense fallback={null}>
       <InvoiceGeneratorContent />
     </Suspense>
   );
@@ -90,7 +94,14 @@ function InvoiceGeneratorContent() {
   const [notes, setNotes] = useState("");
   const [items, setItems] = useState<InvoiceItem[]>([]);
   const [aiInput, setAiInput] = useState("");
+  const [newSellerName, setNewSellerName] = useState("");
   const [newCustomerName, setNewCustomerName] = useState("");
+  // Product form for a new item: as the item itself, or as something included in it
+  const [newProduct, setNewProduct] = useState<{
+    index: number;
+    asIncluded: boolean;
+    initial: Partial<Product>;
+  } | null>(null);
   const [customField, setCustomField] = useState("");
   const [status, setStatus] = useState<string>("draft");
   const [customization, setCustomization] = useState<InvoiceCustomizationData | null>(null);
@@ -100,6 +111,10 @@ function InvoiceGeneratorContent() {
   const [discountDescription, setDiscountDescription] = useState("");
   const [discountType, setDiscountType] = useState<"flat" | "percentage">("flat");
   const [discountValue, setDiscountValue] = useState<number>(0);
+
+  // Optional sections that can be folded away
+  const [discountOpen, setDiscountOpen] = useState(false);
+  const [termsOpen, setTermsOpen] = useState(true);
 
   useEffect(() => {
     fetchData();
@@ -154,6 +169,7 @@ function InvoiceGeneratorContent() {
         setDiscountDescription(invoice.discountDescription || "");
         setDiscountType(invoice.discountType || "flat");
         setDiscountValue(invoice.discountValue || 0);
+        setDiscountOpen(Boolean(invoice.discountValue));
         setChosenPlaceOfSupply(invoice.placeOfSupply || "");
         setReverseCharge(Boolean(invoice.reverseCharge));
 
@@ -172,6 +188,7 @@ function InvoiceGeneratorContent() {
           state: invoice.customerState,
           pincode: invoice.customerPincode,
           gstin: invoice.customerGstin,
+          shippingAddress: invoice.customerShippingAddress,
         });
         if (invoice.customerId) {
           setSelectedCustomerId(invoice.customerId);
@@ -213,6 +230,7 @@ function InvoiceGeneratorContent() {
           if (defaultSeller._id) {
             setSelectedSellerId(defaultSeller._id);
             setSelectedSeller(defaultSeller);
+            setCustomField(defaultSeller.customField || "");
           }
         }
       }
@@ -237,6 +255,13 @@ function InvoiceGeneratorContent() {
     }
   };
 
+  // Swap in the new seller's terms, unless the user has written their own
+  const applySellerTerms = (seller: Seller) => {
+    if (!customField || customField === selectedSeller?.customField) {
+      setCustomField(seller.customField || "");
+    }
+  };
+
   const handleSellerSelect = async (sellerId: string) => {
     setSelectedSellerId(sellerId);
     setSellerChanged(true);
@@ -244,19 +269,17 @@ function InvoiceGeneratorContent() {
       const existing = sellers.find(s => s._id === sellerId);
       if (existing) {
         setSelectedSeller(existing);
+        applySellerTerms(existing);
       } else {
         const res = await fetch(`/api/sellers/${sellerId}`);
         if (res.ok) {
           const seller = await res.json();
           setSelectedSeller(seller);
-          if (seller.customField) {
-            setCustomField(seller.customField);
-          }
+          applySellerTerms(seller);
         }
       }
     } else {
       setSelectedSeller(null);
-      setCustomField("");
     }
   };
 
@@ -301,11 +324,25 @@ function InvoiceGeneratorContent() {
       price: product.price,
       gst: product.gst,
       hsnCode: product.hsnCode,
-      description: "",
+      unit: product.unit,
+      description: product.description || "",
       includes: [...(product.includes || [])],
     };
     newItems[index].total = calculateLineTotal(newItems[index]);
     setItems(newItems);
+  };
+
+  const handleNewProduct = (product: Product) => {
+    if (!newProduct) return;
+    setProducts((prev) => [product, ...prev]);
+    if (newProduct.asIncluded) {
+      updateItem(newProduct.index, "includes", [
+        ...(items[newProduct.index].includes || []),
+        product.name,
+      ]);
+    } else {
+      handleProductSelect(newProduct.index, product);
+    }
   };
 
   const saveIncludesToProduct = async (product: Product, includes: string[] | undefined) => {
@@ -375,12 +412,14 @@ function InvoiceGeneratorContent() {
       // Fill products
       if (data.products && data.products.length > 0) {
         setItems(
-          data.products.map((product: { name: string; quantity?: number; price?: number; gst?: number; hsnCode?: string; includes?: string[] }) => ({
+          data.products.map((product: { name: string; quantity?: number; price?: number; gst?: number; hsnCode?: string; unit?: string; description?: string; includes?: string[] }) => ({
             name: product.name,
             quantity: product.quantity || 1,
             price: product.price || 0,
             gst: product.gst || 0,
             hsnCode: product.hsnCode || "",
+            unit: product.unit || "",
+            description: product.description || "",
             includes: product.includes || [],
             total: calculateLineTotal({
               quantity: product.quantity || 1,
@@ -466,6 +505,7 @@ function InvoiceGeneratorContent() {
           customerState: selectedCustomer.state,
           customerPincode: selectedCustomer.pincode,
           customerGstin: selectedCustomer.gstin,
+          customerShippingAddress: selectedCustomer.shippingAddress || "",
           items,
           invoiceDate,
           dueDate,
@@ -552,42 +592,22 @@ function InvoiceGeneratorContent() {
   if (loading) {
     return (
       <DashboardLayout>
-        <div className="space-y-6">
-          <div className="space-y-2">
-            <Skeleton className="h-4 w-64" />
-          </div>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="lg:col-span-1 space-y-4">
-              <Card>
-                <CardHeader>
-                  <Skeleton className="h-6 w-32" />
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <Skeleton className="h-24 w-full" />
-                  <Skeleton className="h-10 w-full" />
-                </CardContent>
+        <div role="status" aria-label="Loading">
+          <Skeleton className="mb-5 h-5 w-56" />
+          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="space-y-5">
+              <Card className="space-y-4 p-5">
+                <Skeleton className="h-5 w-32" />
+                <Skeleton className="h-20 w-full" />
               </Card>
-              <Card>
-                <CardHeader>
-                  <Skeleton className="h-6 w-32" />
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <Skeleton className="h-10 w-full" />
-                  <Skeleton className="h-10 w-full" />
-                  <Skeleton className="h-10 w-full" />
-                </CardContent>
+              <Card className="space-y-4 p-5">
+                <Skeleton className="h-5 w-32" />
+                <Skeleton className="h-9 w-full" />
+                <Skeleton className="h-9 w-full" />
+                <Skeleton className="h-9 w-full" />
               </Card>
             </div>
-            <div className="lg:col-span-1">
-              <Card>
-                <CardHeader>
-                  <Skeleton className="h-6 w-24" />
-                </CardHeader>
-                <CardContent>
-                  <Skeleton className="h-[600px] w-full" />
-                </CardContent>
-              </Card>
-            </div>
+            <Skeleton className="h-[600px] w-full rounded-xl" />
           </div>
         </div>
       </DashboardLayout>
@@ -596,53 +616,80 @@ function InvoiceGeneratorContent() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-6">
-        <div>
-          <p className="text-muted-foreground">Create and manage invoices</p>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="lg:col-span-1 space-y-4">
-            {/* TOP: AI Input */}
-            <div className="lg:col-span-1">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Sparkles className="h-5 w-5" />
-                    AI Auto Fill
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="space-y-2">
-                    <Label>Enter invoice details in natural language</Label>
-                    <Textarea
-                      value={aiInput}
-                      onChange={(e) => setAiInput(e.target.value)}
-                      placeholder="Example: Add 2 jeans worth 1500 each for Rohan Gupta GSTIN 27XXXXX"
-                      rows={8}
-                    />
-                  </div>
-                  <Button
-                    onClick={handleAiFill}
-                    disabled={aiLoading}
-                    className="w-full"
-                  >
+      <PageIntro>Create and manage invoices</PageIntro>
+      <div>
+        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-5">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-primary" />
+                  AI Auto Fill
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="space-y-2">
+                  <Label htmlFor="ai-input">Enter invoice details in natural language</Label>
+                  <Textarea
+                    id="ai-input"
+                    value={aiInput}
+                    onChange={(e) => setAiInput(e.target.value)}
+                    placeholder="Example: Add 2 jeans worth 1500 each for Rohan Gupta GSTIN 27XXXXX"
+                    rows={3}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-xs text-muted-foreground">
+                    Check the filled details before you save.
+                  </p>
+                  <Button onClick={handleAiFill} disabled={aiLoading}>
+                    <Sparkles className="h-4 w-4" />
                     {aiLoading ? "Processing..." : "AI Auto Fill"}
                   </Button>
-                </CardContent>
-              </Card>
-            </div>
+                </div>
+              </CardContent>
+            </Card>
 
-            {/* BOTTOM: Form */}
-            <div className="lg:col-span-1 space-y-4">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Invoice Details</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Invoice Details</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="min-w-0 space-y-2">
+                    <Label>Seller</Label>
+                    <AsyncCombobox
+                      label="Seller"
+                      fetcher={searchSellers}
+                      value={selectedSellerId}
+                      onSelect={handleSellerSelect}
+                      selectedLabel={selectedSeller?.businessName}
+                      onCreate={(query) => {
+                        setNewSellerName(query);
+                        onOpenSellerModal();
+                      }}
+                      placeholder="Select or add seller..."
+                    />
+                  </div>
+                  <div className="min-w-0 space-y-2">
+                    <Label>Customer</Label>
+                    <AsyncCombobox
+                      label="Customer"
+                      fetcher={searchCustomers}
+                      value={selectedCustomerId}
+                      selectedLabel={selectedCustomer?.name}
+                      onSelect={handleCustomerSelect}
+                      onCreate={(query) => {
+                        setNewCustomerName(query);
+                        onOpenCustomerModal();
+                      }}
+                      placeholder="Select or add customer..."
+                    />
+                  </div>
                   <div className="space-y-2">
-                    <Label>Invoice Number</Label>
+                    <Label htmlFor="invoice-number">Invoice Number</Label>
                     <Input
+                      id="invoice-number"
                       value={invoiceNumber}
                       onChange={(e) => {
                         setInvoiceNumber(e.target.value);
@@ -657,11 +704,10 @@ function InvoiceGeneratorContent() {
                       </p>
                     )}
                   </div>
-
                   <div className="space-y-2">
-                    <Label>Status</Label>
+                    <Label htmlFor="invoice-status">Status</Label>
                     <Select value={status} onValueChange={setStatus}>
-                      <SelectTrigger>
+                      <SelectTrigger id="invoice-status">
                         <SelectValue placeholder="Select status" />
                       </SelectTrigger>
                       <SelectContent>
@@ -673,60 +719,32 @@ function InvoiceGeneratorContent() {
                       </SelectContent>
                     </Select>
                   </div>
-
                   <div className="space-y-2">
-                    <Label>Seller</Label>
-
-                    <AsyncCombobox
-                      label="Seller"
-                      fetcher={searchSellers}
-                      value={selectedSellerId}
-                      onSelect={handleSellerSelect}
-                      onCreate={() => onOpenSellerModal()}
-                      placeholder="Select or add seller..."
+                    <Label htmlFor="invoice-date">Invoice Date</Label>
+                    <Input
+                      id="invoice-date"
+                      type="date"
+                      value={invoiceDate}
+                      onChange={(e) => setInvoiceDate(e.target.value)}
                     />
                   </div>
-
                   <div className="space-y-2">
-                    <Label>Customer</Label>
-
-                    <AsyncCombobox
-                      label="Customer"
-                      fetcher={searchCustomers}
-                      value={selectedCustomerId}
-                      onSelect={handleCustomerSelect}
-                      onCreate={(query) => {
-                        setNewCustomerName(query);
-                        onOpenCustomerModal();
-                      }}
-                      placeholder="Select or add customer..."
+                    <Label htmlFor="due-date">Due Date</Label>
+                    <Input
+                      id="due-date"
+                      type="date"
+                      value={dueDate}
+                      onChange={(e) => setDueDate(e.target.value)}
                     />
                   </div>
+                </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                {isRegistered ? (
+                  <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-2">
-                      <Label>Invoice Date</Label>
-                      <Input
-                        type="date"
-                        value={invoiceDate}
-                        onChange={(e) => setInvoiceDate(e.target.value)}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Due Date</Label>
-                      <Input
-                        type="date"
-                        value={dueDate}
-                        onChange={(e) => setDueDate(e.target.value)}
-                      />
-                    </div>
-                  </div>
-
-                  {isRegistered ? (
-                    <div className="space-y-2">
-                      <Label>Place of Supply</Label>
+                      <Label htmlFor="place-of-supply">Place of Supply</Label>
                       <Select value={gst.placeOfSupply || ""} onValueChange={setChosenPlaceOfSupply}>
-                        <SelectTrigger aria-label="Place of supply">
+                        <SelectTrigger id="place-of-supply">
                           <SelectValue placeholder="Select state" />
                         </SelectTrigger>
                         <SelectContent>
@@ -744,211 +762,299 @@ function InvoiceGeneratorContent() {
                             ? "Same state as the seller: CGST + SGST."
                             : `${GST_STATES[gst.placeOfSupply || ""]} is a different state from the seller: IGST.`}
                       </p>
-                      <label className="flex cursor-pointer items-center gap-2 text-sm">
+                    </div>
+                    <div className="space-y-2">
+                      <p className="text-[13px] font-medium leading-none">Reverse Charge</p>
+                      <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm max-lg:min-h-11">
                         <input
                           type="checkbox"
                           checked={reverseCharge}
                           onChange={(e) => setReverseCharge(e.target.checked)}
                           className="h-4 w-4 accent-primary"
                         />
-                        Reverse charge (the customer pays the GST)
+                        The customer pays the GST
                       </label>
                     </div>
-                  ) : (
-                    <p className="rounded border bg-muted/30 p-2 text-xs text-muted-foreground">
-                      {selectedSeller
-                        ? "This seller has no GSTIN, so no GST is charged. If the business is registered, add its GSTIN in Profiles."
-                        : "Select a seller. GST is only charged when the seller has a GSTIN."}
+                  </div>
+                ) : (
+                  <p className="text-[13px] text-muted-foreground">
+                    {selectedSeller
+                      ? "This seller has no GSTIN, so no GST is charged. If the business is registered, add its GSTIN in Profiles."
+                      : "Select a seller. GST is only charged when the seller has a GSTIN."}
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Items</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {items.length === 0 && (
+                  <div className="rounded-lg border border-dashed px-5 py-8 text-center text-sm">
+                    <p className="font-semibold">No items yet</p>
+                    <p className="mt-1 text-muted-foreground">
+                      Add one below, or describe the invoice in AI Auto Fill.
                     </p>
-                  )}
+                  </div>
+                )}
+                {items.map((item, index) => {
+                  const product = findProduct(item.name);
+                  const openProductForm = (name: string) =>
+                    setNewProduct({ index, asIncluded: false, initial: { ...item, name } });
+                  const includedCount = cleanIncludes(item.includes).length;
+                  return (
+                    <div key={index} className="space-y-3 rounded-lg border p-4">
+                      <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
+                        <div className="min-w-[180px] flex-1 space-y-2">
+                          <p className="text-[13px] font-medium leading-none">Product or service</p>
+                          <ProductNameInput
+                            value={item.name}
+                            products={products}
+                            onChange={(name) => updateItem(index, "name", name)}
+                            onSelect={(product) => handleProductSelect(index, product)}
+                            onCreate={openProductForm}
+                          />
+                        </div>
+                        <p className="ml-auto flex h-9 items-center text-sm font-semibold tabular-nums max-lg:h-11">
+                          <span className="sr-only">Amount before tax: </span>
+                          {formatCurrency(item.price * item.quantity)}
+                        </p>
+                        <IconAction
+                          icon={Trash2}
+                          label="Remove item"
+                          danger
+                          onClick={() => removeItem(index)}
+                        />
+                      </div>
+                      {!product && item.name.trim() && (
+                        <p className="text-xs text-muted-foreground">
+                          New item.{" "}
+                          <button
+                            type="button"
+                            onClick={() => openProductForm(item.name.trim())}
+                            className="font-medium text-link underline-offset-2 hover:underline"
+                          >
+                            Add full details
+                          </button>
+                          , or just save the invoice and it goes to Products.
+                        </p>
+                      )}
 
-                  <div className="space-y-2">
-                    <Label>Items</Label>
-                    <div className="space-y-2">
-                      {items.map((item, index) => {
-                        const product = findProduct(item.name);
-                        return (
-                        <div key={index} className="flex gap-2 items-end border p-2 rounded">
-                          <div className="flex-1 space-y-1">
-                            <ProductNameInput
-                              value={item.name}
-                              products={products}
-                              onChange={(name) => updateItem(index, "name", name)}
-                              onSelect={(product) => handleProductSelect(index, product)}
-                            />
-
-                            <div className="grid grid-cols-2 gap-2 mt-2">
-                              <Input
-                                type="number"
-                                placeholder="Qty"
-                                value={item.quantity}
-                                onChange={(e) =>
-                                  updateItem(index, "quantity", Number(e.target.value))
-                                }
-                              />
-                              <Input
-                                type="number"
-                                placeholder="Price"
-                                value={item.price}
-                                onChange={(e) =>
-                                  updateItem(index, "price", Number(e.target.value))
-                                }
-                              />
-                              {isRegistered && (
-                                <Input
-                                  type="number"
-                                  placeholder="GST %"
-                                  aria-label="GST %"
-                                  value={item.gst}
-                                  onChange={(e) =>
-                                    updateItem(index, "gst", Number(e.target.value))
-                                  }
-                                />
-                              )}
-                              <Input
-                                placeholder="HSN/SAC"
-                                value={item.hsnCode || ""}
-                                onChange={(e) => updateItem(index, "hsnCode", e.target.value)}
-                              />
-                            </div>
+                      <div
+                        className={cn(
+                          "grid grid-cols-2 gap-3",
+                          isRegistered ? "sm:grid-cols-5" : "sm:grid-cols-4"
+                        )}
+                      >
+                        <div className="space-y-2">
+                          <Label htmlFor={`item-${index}-quantity`}>Quantity</Label>
+                          <Input
+                            id={`item-${index}-quantity`}
+                            type="number"
+                            value={item.quantity}
+                            onChange={(e) => updateItem(index, "quantity", Number(e.target.value))}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor={`item-${index}-unit`}>Unit</Label>
+                          <Input
+                            id={`item-${index}-unit`}
+                            list="invoice-units"
+                            placeholder="e.g. pcs"
+                            value={item.unit || ""}
+                            onChange={(e) => updateItem(index, "unit", e.target.value)}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor={`item-${index}-price`}>Price</Label>
+                          <Input
+                            id={`item-${index}-price`}
+                            type="number"
+                            value={item.price}
+                            onChange={(e) => updateItem(index, "price", Number(e.target.value))}
+                          />
+                        </div>
+                        {isRegistered && (
+                          <div className="space-y-2">
+                            <Label htmlFor={`item-${index}-gst`}>GST %</Label>
                             <Input
-                              placeholder="Item description (shows below product name)"
-                              value={item.description || ""}
-                              onChange={(e) =>
-                                updateItem(index, "description", e.target.value)
-                              }
-                              className="mt-1 text-xs"
-                            />
-                            <IncludedItems
-                              value={item.includes || []}
-                              packageItems={product && (product.includes || [])}
-                              onChange={(includes) => updateItem(index, "includes", includes)}
-                              onSaveToProduct={() =>
-                                product && saveIncludesToProduct(product, item.includes)
-                              }
+                              id={`item-${index}-gst`}
+                              type="number"
+                              value={item.gst}
+                              onChange={(e) => updateItem(index, "gst", Number(e.target.value))}
                             />
                           </div>
-                          <Button
-                            variant="destructive"
-                            size="icon"
-                            onClick={() => removeItem(index)}
-                            className="mb-2"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                        )}
+                        <div className="space-y-2">
+                          <Label htmlFor={`item-${index}-hsn`}>HSN/SAC</Label>
+                          <Input
+                            id={`item-${index}-hsn`}
+                            value={item.hsnCode || ""}
+                            onChange={(e) => updateItem(index, "hsnCode", e.target.value)}
+                          />
                         </div>
-                        );
-                      })}
-                      <Button variant="outline" onClick={addItem} className="w-full">
-                        <Plus className="mr-2 h-4 w-4" />
-                        Add Item
-                      </Button>
-                    </div>
-                  </div>
+                      </div>
 
-                  {/* Discount options just above custom fields */}
-                  <div className="border p-3 rounded space-y-3 bg-muted/30">
-                    <h4 className="font-semibold text-sm">Discount Settings</h4>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="space-y-1">
-                        <Label className="text-xs">Discount Name</Label>
+                      <div className="space-y-2">
+                        <Label htmlFor={`item-${index}-description`}>Description</Label>
                         <Input
-                          value={discountName}
-                          onChange={(e) => setDiscountName(e.target.value)}
-                          placeholder="Festival Discount"
-                          className="h-8 text-xs"
+                          id={`item-${index}-description`}
+                          placeholder="Shows below the product name"
+                          value={item.description || ""}
+                          onChange={(e) => updateItem(index, "description", e.target.value)}
                         />
                       </div>
-                      <div className="space-y-1">
-                        <Label className="text-xs">Discount Value</Label>
-                        <Input
-                          type="number"
-                          value={discountValue || ""}
-                          onChange={(e) => setDiscountValue(Number(e.target.value))}
-                          placeholder="0"
-                          className="h-8 text-xs"
-                        />
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="space-y-1">
-                        <Label className="text-xs">Discount Type</Label>
-                        <Select
-                          value={discountType}
-                          onValueChange={(val: "flat" | "percentage") => setDiscountType(val)}
-                        >
-                          <SelectTrigger className="h-8 text-xs">
-                            <SelectValue placeholder="Select type" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="flat">Flat (INR)</SelectItem>
-                            <SelectItem value="percentage">Percentage (%)</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="space-y-1">
-                        <Label className="text-xs">Description</Label>
-                        <Input
-                          value={discountDescription}
-                          onChange={(e) => setDiscountDescription(e.target.value)}
-                          placeholder="Apply discount description"
-                          className="h-8 text-xs"
-                        />
-                      </div>
-                    </div>
-                  </div>
 
-                  <div className="space-y-2">
-                    <Label>Custom Field</Label>
-                    <Textarea
-                      value={customField}
-                      onChange={(e) => setCustomField(e.target.value)}
-                      placeholder="Bank Details, Terms, etc."
-                    />
-                  </div>
-
-                  <div className="space-y-0">
-                    <Label>Notes</Label>
-                    <Textarea
-                      value={notes}
-                      onChange={(e) => setNotes(e.target.value)}
-                      placeholder="Additional notes..."
-                    />
-                  </div>
-
-                  <div className="space-y-2 pt-4 border-t">
-                    <div className="flex justify-between">
-                      <span>Subtotal:</span>
-                      <span>{formatCurrency(subtotal)}</span>
+                      <details className="group">
+                        <summary className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1.5 rounded text-[13px] font-medium max-lg:min-h-11 [&::-webkit-details-marker]:hidden">
+                          <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-90" />
+                          What&apos;s included{includedCount > 0 && ` (${includedCount})`}
+                        </summary>
+                        <div className="mt-2">
+                          <IncludedItems
+                            itemName={item.name}
+                            value={item.includes || []}
+                            products={products}
+                            packageItems={product && (product.includes || [])}
+                            onCreateProduct={(name) =>
+                              setNewProduct({
+                                index,
+                                asIncluded: true,
+                                initial: { name, gst: item.gst },
+                              })
+                            }
+                            onChange={(includes) => updateItem(index, "includes", includes)}
+                            onSaveToProduct={() =>
+                              product && saveIncludesToProduct(product, item.includes)
+                            }
+                          />
+                        </div>
+                      </details>
                     </div>
-                    {discountAmount > 0 && (
-                      <div className="flex justify-between">
-                        <span>Discount:</span>
-                        <span>-{formatCurrency(discountAmount)}</span>
-                      </div>
-                    )}
-                    {isRegistered && (
-                      <div className="flex justify-between">
-                        <span>GST:</span>
-                        <span>{formatCurrency(totalGst)}</span>
-                      </div>
-                    )}
-                    <div className="flex justify-between font-bold text-lg">
-                      <span>Grand Total:</span>
-                      <span>{formatCurrency(grandTotal)}</span>
-                    </div>
-                  </div>
+                  );
+                })}
+                <datalist id="invoice-units">
+                  {UNITS.map((unit) => (
+                    <option key={unit} value={unit} />
+                  ))}
+                </datalist>
+                <Button variant="outline" onClick={addItem}>
+                  <Plus className="h-4 w-4" />
+                  Add Item
+                </Button>
+              </CardContent>
+            </Card>
 
-                  <Button onClick={handleSave} disabled={saving} className="w-full">
-                    {saving ? "Saving..." : "Save Invoice"}
-                  </Button>
-                </CardContent>
-              </Card>
+            <CollapsibleCard
+              title="Discount"
+              hint="Optional"
+              open={discountOpen}
+              onOpenChange={setDiscountOpen}
+            >
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="discount-name">Discount Name</Label>
+                  <Input
+                    id="discount-name"
+                    value={discountName}
+                    onChange={(e) => setDiscountName(e.target.value)}
+                    placeholder="Festival Discount"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="discount-value">Discount Value</Label>
+                  <Input
+                    id="discount-value"
+                    type="number"
+                    value={discountValue || ""}
+                    onChange={(e) => setDiscountValue(Number(e.target.value))}
+                    placeholder="0"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="discount-type">Discount Type</Label>
+                  <Select
+                    value={discountType}
+                    onValueChange={(val: "flat" | "percentage") => setDiscountType(val)}
+                  >
+                    <SelectTrigger id="discount-type">
+                      <SelectValue placeholder="Select type" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="flat">Flat (INR)</SelectItem>
+                      <SelectItem value="percentage">Percentage (%)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="discount-description">Description</Label>
+                  <Input
+                    id="discount-description"
+                    value={discountDescription}
+                    onChange={(e) => setDiscountDescription(e.target.value)}
+                    placeholder="Apply discount description"
+                  />
+                </div>
+              </div>
+            </CollapsibleCard>
+
+            <CollapsibleCard title="Terms and notes" open={termsOpen} onOpenChange={setTermsOpen}>
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="custom-field">Terms or extra details</Label>
+                  <Textarea
+                    id="custom-field"
+                    value={customField}
+                    onChange={(e) => setCustomField(e.target.value)}
+                    placeholder="Payment terms or other details"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="notes">Notes</Label>
+                  <Textarea
+                    id="notes"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Additional notes..."
+                  />
+                </div>
+              </div>
+            </CollapsibleCard>
+
+            {/* Totals and Save stay in reach while the form scrolls */}
+            <div className="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-xl sm:flex-nowrap border bg-card px-5 py-3 shadow-lg">
+              <dl className="flex flex-wrap items-end gap-x-5 gap-y-1 text-[13px] tabular-nums">
+                <div>
+                  <dt className="text-muted-foreground">Subtotal</dt>
+                  <dd className="font-medium">{formatCurrency(subtotal)}</dd>
+                </div>
+                {discountAmount > 0 && (
+                  <div>
+                    <dt className="text-muted-foreground">Discount</dt>
+                    <dd className="font-medium">-{formatCurrency(discountAmount)}</dd>
+                  </div>
+                )}
+                {isRegistered && (
+                  <div>
+                    <dt className="text-muted-foreground">GST</dt>
+                    <dd className="font-medium">{formatCurrency(totalGst)}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt className="text-muted-foreground">Grand Total</dt>
+                  <dd className="text-lg font-semibold leading-6">{formatCurrency(grandTotal)}</dd>
+                </div>
+              </dl>
+              <Button onClick={handleSave} disabled={saving} size="lg" className="shrink-0 max-sm:w-full">
+                {saving ? "Saving..." : "Save Invoice"}
+              </Button>
             </div>
           </div>
 
-          {/* RIght: Invoice Preview */}
-          <div className="lg:col-span-1">
+          {/* Stays in view next to the form on wide screens */}
+          <div className="min-w-0 xl:sticky xl:top-[84px] xl:max-h-[calc(100vh-100px)] xl:overflow-y-auto xl:rounded-xl">
             <InvoicePreview
               invoiceNumber={invoiceNumber}
               invoiceDate={invoiceDate}
@@ -973,17 +1079,32 @@ function InvoiceGeneratorContent() {
           </div>
         </div>
 
+        <ProductFormDialog
+          open={newProduct !== null}
+          onClose={() => setNewProduct(null)}
+          initial={newProduct?.initial}
+          products={products}
+          onSaved={handleNewProduct}
+          onExtraCreated={(product) => setProducts((prev) => [product, ...prev])}
+        />
+
         <SellerDialog
+          initialName={newSellerName}
           onSuccess={(seller) => {
-            setSellers([...sellers, seller]);
-            handleSellerSelect(seller._id!);
+            setSellers((prev) => [...prev, seller]);
+            setSelectedSellerId(seller._id!);
+            setSelectedSeller(seller);
+            setSellerChanged(true);
+            applySellerTerms(seller);
           }}
         />
 
         <CustomerDialog
           initialName={newCustomerName}
           onSuccess={(customer) => {
-            handleCustomerSelect(customer._id!);
+            setChosenPlaceOfSupply("");
+            setSelectedCustomerId(customer._id!);
+            setSelectedCustomer(customer);
           }}
         />
       </div>

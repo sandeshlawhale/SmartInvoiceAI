@@ -24,6 +24,7 @@ interface InvoiceRequestBody {
   customerState?: string;
   customerPincode?: string;
   customerGstin?: string;
+  customerShippingAddress?: string;
   sellerId?: string;
   placeOfSupply?: string;
   reverseCharge?: boolean;
@@ -136,6 +137,7 @@ export async function POST(request: NextRequest) {
       customerState: body.customerState,
       customerPincode: body.customerPincode,
       customerGstin: body.customerGstin,
+      customerShippingAddress: body.customerShippingAddress,
       invoiceDate: body.invoiceDate || undefined,
       dueDate: body.dueDate || undefined,
       status: body.status || "draft",

@@ -6,7 +6,22 @@ interface SyncItem {
   price: number;
   gst: number;
   hsnCode?: string;
+  unit?: string;
+  description?: string;
   includes?: string[];
+}
+
+/** Invoices find products by name, so a user can't have two with the same name. */
+export async function isProductNameTaken(
+  userId: string,
+  name: string,
+  exceptId?: string
+): Promise<boolean> {
+  const products = await Product.find({ userId }).select("name");
+  return products.some(
+    (product) =>
+      String(product._id) !== exceptId && normalizeName(product.name) === normalizeName(name)
+  );
 }
 
 /**
@@ -34,6 +49,10 @@ export async function addMissingProducts(userId: string, items: SyncItem[]): Pro
         price: item.price,
         gst: item.gst,
         hsnCode: item.hsnCode || undefined,
+        // Codes for services (SAC) start with 99
+        type: item.hsnCode?.startsWith("99") ? "service" : "product",
+        unit: item.unit,
+        description: item.description,
         includes: cleanIncludes(item.includes),
       }))
     );

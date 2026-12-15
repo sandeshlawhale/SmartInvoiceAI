@@ -7,6 +7,7 @@ export interface InvoiceItemInput {
   productId?: string;
   name: string;
   quantity: number;
+  unit?: string;
   price: number;
   gst: number;
   hsnCode?: string;
@@ -24,6 +25,7 @@ export function prepareItems(items: InvoiceItemInput[] = [], tax: TaxSettings = 
       productId: item.productId || undefined,
       name: (item.name || "").trim(),
       quantity,
+      unit: item.unit?.trim() || undefined,
       price,
       gst,
       total: calculateLineTotal({ quantity, price, gst }, tax),
@@ -45,5 +47,11 @@ export function toSellerDetails(seller: ISeller) {
     gstin: seller.gstin,
     phone: formatPhoneNumber(seller.phone),
     email: seller.email,
+    pan: seller.pan,
+    accountHolder: seller.accountHolder,
+    bankName: seller.bankName,
+    accountNumber: seller.accountNumber,
+    ifscCode: seller.ifscCode,
+    upiId: seller.upiId,
   };
 }

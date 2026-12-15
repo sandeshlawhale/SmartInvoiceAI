@@ -53,7 +53,7 @@ export async function PUT(
     }
 
     const body = await request.json();
-    const { name, email, phone, address, city, state, pincode, gstin } = body;
+    const { name, email, phone, address, city, state, pincode, gstin, shippingAddress } = body;
 
     await connectDB();
 
@@ -68,6 +68,7 @@ export async function PUT(
         state,
         pincode,
         gstin,
+        shippingAddress,
       },
       { new: true, runValidators: true }
     );

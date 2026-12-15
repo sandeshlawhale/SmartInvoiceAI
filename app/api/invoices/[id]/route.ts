@@ -21,6 +21,7 @@ const PLAIN_FIELDS = [
   "customerState",
   "customerPincode",
   "customerGstin",
+  "customerShippingAddress",
   "status",
   "notes",
   "customField",

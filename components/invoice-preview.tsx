@@ -1,23 +1,17 @@
 "use client";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCurrency, formatDate, cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import { Download, Printer } from "lucide-react";
 import { useReactToPrint } from "react-to-print";
 import { useRef } from "react";
 import { GST_STATES, TaxType, localTaxName } from "@/lib/gst";
-import { createInvoicePdf } from "@/lib/invoice-pdf";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { IconAction } from "@/components/ui/icon-action";
+import { PreviewDesk } from "@/components/invoice/preview-desk";
 
 interface InvoiceItem {
   name: string;
   quantity: number;
+  unit?: string;
   price: number;
   gst: number;
   total: number;
@@ -65,6 +59,12 @@ interface InvoicePreviewProps {
     gstin?: string;
     phone?: string;
     email?: string;
+    pan?: string;
+    accountHolder?: string;
+    bankName?: string;
+    accountNumber?: string;
+    ifscCode?: string;
+    upiId?: string;
   };
   buyer?: {
     name?: string;
@@ -75,6 +75,7 @@ interface InvoicePreviewProps {
     gstin?: string;
     phone?: string;
     email?: string;
+    shippingAddress?: string;
   };
   items?: InvoiceItem[];
   subtotal?: number;
@@ -147,6 +148,8 @@ export function InvoicePreview({
     if (!invoiceRef.current) return;
 
     try {
+      // Loaded on demand: the PDF libraries are large
+      const { createInvoicePdf } = await import("@/lib/invoice-pdf");
       const pdf = await createInvoicePdf(invoiceRef.current);
       pdf.save(`invoice-${invoiceNumber.replace(/\//g, "-")}.pdf`);
     } catch (error) {
@@ -181,6 +184,14 @@ export function InvoicePreview({
       taxLines = [[taxType === "inter" ? `IGST${rateLabel(1)}` : "GST Total", totalGst]];
     }
   }
+
+  const paymentDetails = [
+    ["Account name", seller?.accountHolder],
+    ["Bank", seller?.bankName],
+    ["Account no.", seller?.accountNumber],
+    ["IFSC", seller?.ifscCode],
+    ["UPI", seller?.upiId],
+  ].filter(([, value]) => value);
 
   // Apply default branding settings if no customization object is present
   const defaultCustomization = {
@@ -437,6 +448,11 @@ export function InvoicePreview({
             )}
             {buyer?.phone && <p className="text-gray-600">Ph: {buyer.phone}</p>}
             {buyer?.email && <p className="text-gray-600">{buyer.email}</p>}
+            {buyer?.shippingAddress && (
+              <p className="whitespace-pre-line text-gray-700 leading-tight">
+                <span className="font-semibold">Deliver to:</span> {buyer.shippingAddress}
+              </p>
+            )}
             {isTaxInvoice && placeOfSupply && (
               <p className="text-gray-600">
                 Place of Supply: {GST_STATES[placeOfSupply]} ({placeOfSupply})
@@ -482,6 +498,9 @@ export function InvoicePreview({
                     GSTIN: {seller.gstin}
                   </p>
                 )}
+                {!seller?.gstin && seller?.pan && (
+                  <p className="text-gray-600">PAN: {seller.pan}</p>
+                )}
                 {c.showPhone && seller?.phone && (
                   <p className="text-gray-600">Ph: {seller.phone}</p>
                 )}
@@ -505,7 +524,7 @@ export function InvoicePreview({
                 style={{ backgroundColor: c.primaryColor, color: "#ffffff" }}
               >
                 <th className="py-1 px-2 rounded-l">Description</th>
-                <th className="text-center py-1 w-10">Qty</th>
+                <th className="text-center py-1 w-14">Qty</th>
                 <th className="text-right py-1 w-20">Price</th>
                 {showGst && <th className="text-right py-1 w-12">GST</th>}
                 <th className="text-right py-1 w-20 pr-2 rounded-r">Total</th>
@@ -538,6 +557,7 @@ export function InvoicePreview({
                   </td>
                   <td className="text-center py-1 align-top text-gray-800 text-[10px]">
                     {item.quantity}
+                    {item.unit && <span className="text-[8px] text-gray-500"> {item.unit}</span>}
                   </td>
                   <td className="text-right py-1 align-top text-gray-800 text-[10px]">
                     {formatCurrency(item.price)}
@@ -594,6 +614,18 @@ export function InvoicePreview({
         >
           {/* Left: Custom Field & Notes */}
           <div className="w-1/2 pr-6 space-y-1">
+            {paymentDetails.length > 0 && (
+              <div className="p-1.5">
+                <h4 className="font-bold text-[8px] uppercase tracking-wider text-gray-500 mb-0.5">
+                  Payment Details
+                </h4>
+                {paymentDetails.map(([label, value]) => (
+                  <p key={label} className="text-[8px] text-gray-700 leading-snug">
+                    {label}: <span className="font-semibold">{value}</span>
+                  </p>
+                ))}
+              </div>
+            )}
             {customField && (
               <div className="bg-gray-50/80 p-1.5 rounded border border-gray-100">
                 <h4 className="font-bold text-[8px] uppercase tracking-wider text-gray-500 mb-0.5">
@@ -690,59 +722,24 @@ export function InvoicePreview({
   }
 
   return (
-    <Card className="w-full h-fit flex flex-col">
-      <CardHeader className="flex flex-row items-center justify-between py-2 px-4">
-        <CardTitle className="text-sm font-semibold">Preview</CardTitle>
-        <div className="flex gap-2 print:hidden">
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="h-7 w-7"
-                  onClick={handlePrint}
-                >
-                  <Printer className="h-3.5 w-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                <p className="text-xs">Print Invoice</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="h-7 w-7"
-                  onClick={handleDownloadPDF}
-                >
-                  <Download className="h-3.5 w-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                <p className="text-xs">Download PDF</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+    <PreviewDesk
+      aside={
+        <div className="flex gap-1 print:hidden">
+          <IconAction icon={Printer} label="Print Invoice" onClick={handlePrint} />
+          <IconAction icon={Download} label="Download PDF" onClick={handleDownloadPDF} />
         </div>
-      </CardHeader>
-      <CardContent className="flex-1 bg-muted/50 p-2 overflow-auto flex justify-center items-start">
-        {/* A5 Container - Optimized spacing and reduced font sizes */}
-        <div
-          ref={invoiceRef}
-          className="bg-white text-black p-4 shadow-md flex flex-col w-full max-w-[148mm] min-h-[210mm] space-y-2 text-[11px] print:shadow-none print:p-0 print:w-full print:h-auto print:max-w-none print:min-h-0"
-          style={{
-            boxSizing: "border-box",
-          }}
-        >
-          {sheet}
-        </div>
-      </CardContent>
-    </Card>
+      }
+    >
+      {/* A5 Container - Optimized spacing and reduced font sizes */}
+      <div
+        ref={invoiceRef}
+        className="bg-white text-black p-4 shadow-md flex flex-col w-full max-w-[148mm] min-h-[210mm] space-y-2 text-[11px] print:shadow-none print:p-0 print:w-full print:h-auto print:max-w-none print:min-h-0"
+        style={{
+          boxSizing: "border-box",
+        }}
+      >
+        {sheet}
+      </div>
+    </PreviewDesk>
   );
 }

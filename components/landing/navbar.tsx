@@ -2,57 +2,50 @@
 
 import Link from "next/link";
 import { useSession } from "next-auth/react";
+import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
-import { LayoutDashboard } from "lucide-react";
 import { ModeToggle } from "@/components/mode-toggle";
 
 import { NAV_LINKS } from "@/constants/links";
 
 export function Navbar() {
-    const { data: session } = useSession();
+  const { data: session } = useSession();
 
-    return (
-        <nav className="fixed top-0 left-0 right-0 z-50 border-b bg-background/80 backdrop-blur-md">
-            <div className="container max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
-                <Link href="/">
-                    <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
-                            <LayoutDashboard className="w-5 h-5 text-primary-foreground" />
-                        </div>
-                        <span className="font-bold text-xl">SmartInvoiceAi</span>
-                    </div>
-                </Link>
+  return (
+    <header className="sticky top-0 z-50 border-b bg-background">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-7 px-4 sm:px-6">
+        <Brand name="SmartInvoiceAi" />
 
-                <div className="hidden md:flex items-center gap-8 text-sm font-medium text-muted-foreground">
-                    {NAV_LINKS.map((link) => (
-                        <Link
-                            key={link.name}
-                            href={link.href}
-                            className="hover:text-foreground transition-colors"
-                        >
-                            {link.name}
-                        </Link>
-                    ))}
-                </div>
-
-                <div className="flex items-center gap-4">
-                    {session ? (
-                        <Button asChild>
-                            <Link href="/dashboard">Dashboard</Link>
-                        </Button>
-                    ) : (
-                        <>
-                            <Button variant="ghost" asChild>
-                                <Link href="/login">Login</Link>
-                            </Button>
-                            <Button asChild>
-                                <Link href="/register">Get Started</Link>
-                            </Button>
-                        </>
-                    )}
-                    <ModeToggle />
-                </div>
-            </div>
+        <nav aria-label="Main" className="hidden flex-1 gap-1 text-sm font-medium text-neu md:flex">
+          {NAV_LINKS.map((link) => (
+            <Link
+              key={link.name}
+              href={link.href}
+              className="rounded-lg px-3 py-2 transition-colors hover:bg-muted hover:text-foreground"
+            >
+              {link.name}
+            </Link>
+          ))}
         </nav>
-    );
+
+        <div className="ml-auto flex items-center gap-2">
+          <ModeToggle />
+          {session ? (
+            <Button asChild>
+              <Link href="/dashboard">Dashboard</Link>
+            </Button>
+          ) : (
+            <>
+              <Button variant="ghost" className="max-sm:px-2" asChild>
+                <Link href="/login">Login</Link>
+              </Button>
+              <Button className="max-sm:hidden" asChild>
+                <Link href="/register">Get Started</Link>
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+    </header>
+  );
 }

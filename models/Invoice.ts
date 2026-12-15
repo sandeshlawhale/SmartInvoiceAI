@@ -4,6 +4,7 @@ export interface IInvoiceItem {
   productId?: mongoose.Types.ObjectId;
   name: string;
   quantity: number;
+  unit?: string;
   price: number;
   gst: number;
   total: number;
@@ -24,6 +25,7 @@ export interface IInvoice extends Document {
   customerState?: string;
   customerPincode?: string;
   customerGstin?: string;
+  customerShippingAddress?: string;
   sellerId?: mongoose.Types.ObjectId;
   sellerDetails?: {
     businessName: string;
@@ -34,6 +36,12 @@ export interface IInvoice extends Document {
     gstin?: string;
     phone?: string;
     email?: string;
+    pan?: string;
+    accountHolder?: string;
+    bankName?: string;
+    accountNumber?: string;
+    ifscCode?: string;
+    upiId?: string;
   };
   taxType?: "none" | "intra" | "inter";
   placeOfSupply?: string;
@@ -67,6 +75,9 @@ const InvoiceItemSchema: Schema = new Schema(
     name: {
       type: String,
       required: true,
+    },
+    unit: {
+      type: String,
     },
     quantity: {
       type: Number,
@@ -153,6 +164,15 @@ const InvoiceSchema: Schema = new Schema(
       gstin: String,
       phone: String,
       email: String,
+      pan: String,
+      accountHolder: String,
+      bankName: String,
+      accountNumber: String,
+      ifscCode: String,
+      upiId: String,
+    },
+    customerShippingAddress: {
+      type: String,
     },
     customerGstin: {
       type: String,

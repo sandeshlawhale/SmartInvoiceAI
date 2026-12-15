@@ -10,16 +10,9 @@ import { Footer } from "@/components/landing/footer";
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen font-sans">
+    <div className="min-h-screen bg-background">
       <Navbar />
-
-      {/* 
-        Main content wrapper 
-        - z-10 and bg-background to cover the fixed footer
-        - mb-[500px] to create space for the footer to be revealed
-        - shadow-2xl to add a nice drop shadow over the footer
-      */}
-      <main className="relative z-10 bg-background mb-[500px] shadow-2xl rounded-b-3xl border-b">
+      <main>
         <Hero />
         <Visuals />
         <Features />
@@ -28,7 +21,6 @@ export default function LandingPage() {
         <FAQ />
         <FinalCTA />
       </main>
-
       <Footer />
     </div>
   );

@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSession, signOut } from "next-auth/react";
 import {
   LayoutDashboard,
   FileText,
@@ -14,24 +15,12 @@ import {
   ScanLine,
   Palette,
   Mail,
+  LogOut,
+  ChevronUp,
+  User as UserIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-
-const navigation = [
-  { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { name: "Invoice Generator", href: "/invoice/generator", icon: FileText },
-  { name: "Invoice Reader", href: "/invoice/reader", icon: ScanLine },
-  { name: "Invoice Tracker", href: "/invoice", icon: Receipt },
-  { name: "Customize Invoice", href: "/settings/customize", icon: Palette },
-  { name: "Email Template", href: "/settings/email", icon: Mail },
-  { name: "Customers", href: "/customers", icon: Users },
-  { name: "Products", href: "/products", icon: Package },
-  { name: "Profiles", href: "/settings", icon: Settings },
-  { name: "Reports", href: "/reports", icon: BarChart3 },
-];
-
-import { useSession, signOut } from "next-auth/react";
+import { Brand } from "@/components/brand";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,80 +28,118 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { LogOut, ChevronUp, User as UserIcon } from "lucide-react";
 
-import { Card } from "@/components/ui/card";
+const navigation = [
+  { items: [{ name: "Dashboard", href: "/dashboard", icon: LayoutDashboard }] },
+  {
+    title: "Invoices",
+    items: [
+      { name: "Invoice Generator", href: "/invoice/generator", icon: FileText },
+      { name: "Invoice Tracker", href: "/invoice", icon: Receipt },
+      { name: "Invoice Reader", href: "/invoice/reader", icon: ScanLine, badge: "Soon" },
+    ],
+  },
+  {
+    title: "Records",
+    items: [
+      { name: "Customers", href: "/customers", icon: Users },
+      { name: "Products", href: "/products", icon: Package },
+      { name: "Reports", href: "/reports", icon: BarChart3 },
+    ],
+  },
+  {
+    title: "Setup",
+    items: [
+      { name: "Profiles", href: "/settings", icon: Settings },
+      { name: "Customize Invoice", href: "/settings/customize", icon: Palette },
+      { name: "Email Template", href: "/settings/email", icon: Mail },
+    ],
+  },
+];
 
-interface User {
-  name?: string | null;
-  email?: string | null;
-  image?: string | null;
+interface NavItem {
+  name: string;
+  href: string;
+  icon: React.ElementType;
+  badge?: string;
 }
 
-export function Sidebar() {
+/** Fills its container, so it works as a column and as a drawer. */
+export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const { data: session } = useSession();
-  const user = session?.user as User | undefined;
+  const user = session?.user as { name?: string | null; email?: string | null; image?: string | null } | undefined;
 
   return (
-    <div className="flex h-full w-64 flex-col gap-4 bg-transparent border-none">
-      <Card className="flex h-16 items-center px-6 shrink-0">
-        <h1 className="text-xl font-bold">Smart Invoice AI</h1>
-      </Card>
+    <div className="flex h-full flex-col bg-card">
+      <Brand className="h-16 shrink-0 px-5" />
 
-      <Card className="flex-1 py-4 overflow-y-auto">
-        <nav className="space-y-1 px-3">
-          {navigation.map((item) => {
-            const isActive = pathname === item.href;
-            return (
-              <Link
-                key={item.name}
-                href={item.href}
-                className={cn(
-                  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                  isActive
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-                )}
-              >
-                <item.icon className="h-5 w-5" />
-                {item.name}
-              </Link>
-            );
-          })}
-        </nav>
-      </Card>
+      <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 pb-4 pt-1">
+        {navigation.map(({ title, items }) => (
+          <div key={title || "home"}>
+            {title && (
+              <h2 className="px-2.5 pb-1.5 pt-[18px] text-xs font-medium text-muted-foreground">
+                {title}
+              </h2>
+            )}
+            <ul className="space-y-0.5">
+              {(items as NavItem[]).map((item) => {
+                const isActive = pathname === item.href;
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      onClick={onNavigate}
+                      aria-current={isActive ? "page" : undefined}
+                      className={cn(
+                        "flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors max-lg:h-11",
+                        isActive
+                          ? "bg-info-bg font-semibold text-info"
+                          : "font-medium text-neu hover:bg-muted"
+                      )}
+                    >
+                      <item.icon className="h-4 w-4 shrink-0" />
+                      {item.name}
+                      {item.badge && (
+                        <span className="ml-auto rounded-full bg-neu-bg px-2 text-[11px] font-medium leading-[18px] text-neu">
+                          {item.badge}
+                        </span>
+                      )}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </nav>
 
-      <Card className="p-3 shrink-0">
+      <div className="shrink-0 border-t p-3">
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="w-full justify-start px-2">
-              <div className="flex items-center gap-2">
-                <Avatar className="h-8 w-8">
-                  <AvatarImage src={user?.image || ""} />
-                  <AvatarFallback>
-                    {session?.user?.name?.charAt(0) || <UserIcon className="h-4 w-4" />}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="flex flex-1 flex-col items-start text-left">
-                  <span className="text-sm font-medium">{session?.user?.name}</span>
-                  <span className="text-xs text-muted-foreground truncate w-32">
-                    {session?.user?.email}
-                  </span>
-                </div>
-                <ChevronUp className="h-4 w-4 text-muted-foreground" />
-              </div>
-            </Button>
+          <DropdownMenuTrigger
+            aria-label="Account menu"
+            className="flex w-full items-center gap-2.5 rounded-lg p-2 text-left transition-colors hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Avatar className="h-8 w-8">
+              <AvatarImage src={user?.image || ""} alt="" />
+              <AvatarFallback className="bg-info-bg text-sm font-semibold text-info">
+                {user?.name?.charAt(0) || <UserIcon className="h-4 w-4" />}
+              </AvatarFallback>
+            </Avatar>
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="block truncate text-sm font-semibold">{user?.name}</span>
+              <span className="block truncate text-xs text-muted-foreground">{user?.email}</span>
+            </span>
+            <ChevronUp className="h-4 w-4 shrink-0 text-muted-foreground" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56" side="top">
+          <DropdownMenuContent align="start" className="w-56" side="top">
             <DropdownMenuItem onClick={() => signOut({ callbackUrl: "/login" })}>
               <LogOut className="mr-2 h-4 w-4" />
               Logout
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-      </Card>
+      </div>
     </div>
   );
 }
-

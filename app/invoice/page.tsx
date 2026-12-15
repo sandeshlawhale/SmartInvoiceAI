@@ -13,18 +13,17 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { Card } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { IconAction } from "@/components/ui/icon-action";
+import { Label } from "@/components/ui/label";
+import { EmptyRow, ListSkeleton, PageIntro } from "@/components/layout/list-page";
+import { CreateInvoiceButton } from "@/components/invoice/create-invoice-button";
+import { INVOICE_STATUSES, StatusSelect } from "@/components/invoice/status-badge";
+import { fillEmailTemplate } from "@/lib/email-template";
+import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
-import { Eye, Edit, Trash2, Download, Mail } from "lucide-react";
+import { Eye, Edit, Trash2, Download, Mail, Paperclip, Search } from "lucide-react";
 import type { Invoice, Seller } from "@/types";
 import { createInvoicePdf } from "@/lib/invoice-pdf";
 
@@ -36,12 +35,6 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { InvoicePreview, InvoiceCustomizationData } from "@/components/invoice-preview";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -76,8 +69,7 @@ export default function InvoiceTrackerPage() {
     fetchInvoices();
     fetchDefaultSeller();
     fetchCustomization();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter]);
+  }, []);
 
   const fetchCustomization = async () => {
     try {
@@ -113,11 +105,7 @@ export default function InvoiceTrackerPage() {
 
   const fetchInvoices = async () => {
     try {
-      const url =
-        statusFilter === "all"
-          ? "/api/invoices"
-          : `/api/invoices?status=${statusFilter}`;
-      const response = await fetch(url);
+      const response = await fetch("/api/invoices");
       if (response.ok) {
         const data = await response.json();
         setInvoices(data);
@@ -195,33 +183,17 @@ export default function InvoiceTrackerPage() {
           "{{dueDate}}": invoice.dueDate ? formatDate(invoice.dueDate) : "",
         };
 
-        let subjectTpl = settings.emailSubject || "Invoice {{invoiceNumber}} from {{businessName}}";
-        let bodyTpl = settings.emailBody || "";
-
-        // Process reviewLink placeholder
-        if (settings.reviewLink) {
-          bodyTpl = bodyTpl.replace(/\{\{reviewLink\}\}/g, settings.reviewLink);
-        } else {
-          // Remove entire line containing {{reviewLink}}
-          bodyTpl = bodyTpl.replace(/^.*\{\{reviewLink\}\}.*$/gm, "");
-        }
-
-        // Replace other placeholders
-        Object.entries(placeholders).forEach(([key, val]) => {
-          subjectTpl = subjectTpl.replaceAll(key, val);
-          bodyTpl = bodyTpl.replaceAll(key, val);
-        });
-
-        // Clean double lines
-        bodyTpl = bodyTpl.replace(/\n{3,}/g, "\n\n").trim();
-
-        // Append signature
-        if (settings.emailSignature) {
-          bodyTpl = bodyTpl + "\n\n" + settings.emailSignature;
-        }
-
-        setEmailSubject(subjectTpl);
-        setEmailBody(bodyTpl);
+        const { subject, body } = fillEmailTemplate(
+          {
+            subject: settings.emailSubject || "Invoice {{invoiceNumber}} from {{businessName}}",
+            body: settings.emailBody || "",
+            reviewLink: settings.reviewLink,
+            signature: settings.emailSignature,
+          },
+          placeholders
+        );
+        setEmailSubject(subject);
+        setEmailBody(body);
       }
     } catch (error) {
       console.error("Error loading templates for email preview:", error);
@@ -368,6 +340,7 @@ export default function InvoiceTrackerPage() {
       state: invoice.customerState,
       pincode: invoice.customerPincode,
       gstin: invoice.customerGstin,
+      shippingAddress: invoice.customerShippingAddress,
     },
     items: invoice.items,
     subtotal: invoice.subtotal,
@@ -385,293 +358,167 @@ export default function InvoiceTrackerPage() {
     customization: customization || undefined,
   });
 
-  const filteredInvoices = invoices.filter((invoice) => {
-    const matchesSearch =
-      invoice.invoiceNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      invoice.customerName.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesSearch;
-  });
+  const query = searchQuery.toLowerCase();
+  const filteredInvoices = invoices.filter(
+    (invoice) =>
+      (statusFilter === "all" || invoice.status === statusFilter) &&
+      (invoice.invoiceNumber.toLowerCase().includes(query) ||
+        invoice.customerName.toLowerCase().includes(query))
+  );
+  const countFor = (status: string) =>
+    status === "all"
+      ? invoices.length
+      : invoices.filter((invoice) => invoice.status === status).length;
 
   if (loading) {
     return (
-      <DashboardLayout>
-        <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <div className="space-y-2">
-              <Skeleton className="h-4 w-64" />
-            </div>
-          </div>
-          <Card>
-            <CardHeader>
-              <Skeleton className="h-6 w-24" />
-            </CardHeader>
-            <CardContent>
-              <div className="flex gap-4">
-                <Skeleton className="h-10 flex-1" />
-                <Skeleton className="h-10 w-48" />
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <Skeleton className="h-6 w-24" />
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-10 w-full" />
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+      <DashboardLayout actions={<CreateInvoiceButton />}>
+        <ListSkeleton />
       </DashboardLayout>
     );
   }
 
   return (
-    <DashboardLayout>
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-muted-foreground">View and manage all your invoices</p>
-          </div>
-        </div>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Filters</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex gap-4">
+    <DashboardLayout actions={<CreateInvoiceButton />}>
+      <PageIntro>View and manage all your invoices</PageIntro>
+      <div>
+        <Card className="overflow-hidden">
+          <h2 className="sr-only">Invoices</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3">
+            <div
+              role="group"
+              aria-label="Filter by status"
+              className="-mx-1 flex max-w-full gap-1 overflow-x-auto p-1"
+            >
+              {["all", ...INVOICE_STATUSES].map((status) => (
+                <button
+                  key={status}
+                  type="button"
+                  aria-pressed={statusFilter === status}
+                  onClick={() => setStatusFilter(status)}
+                  className={cn(
+                    "h-8 whitespace-nowrap rounded-lg px-3 text-[13px] font-medium capitalize transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:h-11",
+                    statusFilter === status
+                      ? "bg-info-bg text-info"
+                      : "text-muted-foreground hover:bg-muted"
+                  )}
+                >
+                  {status}
+                  <span className="ml-1.5 tabular-nums">{countFor(status)}</span>
+                </button>
+              ))}
+            </div>
+            <div className="relative w-full sm:w-80">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                placeholder="Search by invoice number or customer..."
+                type="search"
+                aria-label="Search invoices"
+                placeholder="Search by number or customer"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="flex-1"
+                className="pl-9"
               />
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-48">
-                  <SelectValue placeholder="Filter by status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Status</SelectItem>
-                  <SelectItem value="draft">Draft</SelectItem>
-                  <SelectItem value="sent">Sent</SelectItem>
-                  <SelectItem value="paid">Paid</SelectItem>
-                  <SelectItem value="overdue">Overdue</SelectItem>
-                  <SelectItem value="cancelled">Cancelled</SelectItem>
-                </SelectContent>
-              </Select>
             </div>
-          </CardContent>
-        </Card>
+          </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Invoices</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Invoice #</TableHead>
-                  <TableHead>Customer</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Total</TableHead>
-                  <TableHead>GST</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredInvoices.length > 0 ? (
-                  filteredInvoices.map((invoice) => (
-                    <TableRow key={invoice._id}>
-                      <TableCell className="font-medium">
+          <Table>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead>Invoice #</TableHead>
+                <TableHead>Customer</TableHead>
+                <TableHead>Date</TableHead>
+                <TableHead className="text-right">Total</TableHead>
+                <TableHead className="text-right">GST</TableHead>
+                <TableHead>Email</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredInvoices.length > 0 ? (
+                filteredInvoices.map((invoice) => (
+                  <TableRow key={invoice._id}>
+                    <TableCell className="whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => handlePreview(invoice)}
+                        className="rounded font-semibold text-link hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
                         {invoice.invoiceNumber}
-                      </TableCell>
-                      <TableCell>{invoice.customerName}</TableCell>
-                      <TableCell>{formatDate(invoice.invoiceDate)}</TableCell>
-                      <TableCell>{formatCurrency(invoice.grandTotal)}</TableCell>
-                      <TableCell>{formatCurrency(invoice.totalGst)}</TableCell>
-                      <TableCell>
-                        {invoice.emailSent ? (
-                          <div className="flex flex-col text-xs text-green-700 dark:text-green-400">
-                            <span className="font-semibold flex items-center gap-1">
-                              <span className="w-1.5 h-1.5 rounded-full bg-green-600"></span> Sent
+                      </button>
+                    </TableCell>
+                    <TableCell className="min-w-[160px]">{invoice.customerName}</TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground">
+                      {formatDate(invoice.invoiceDate)}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-right font-semibold tabular-nums">
+                      {formatCurrency(invoice.grandTotal)}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-right tabular-nums text-muted-foreground">
+                      {formatCurrency(invoice.totalGst)}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-xs">
+                      {invoice.emailSent ? (
+                        <>
+                          <span className="block font-semibold">Sent</span>
+                          {invoice.emailSentAt && (
+                            <span className="text-muted-foreground">
+                              {new Date(invoice.emailSentAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                              {", "}
+                              {new Date(invoice.emailSentAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true })}
                             </span>
-                            <span className="text-[10px] text-muted-foreground mt-0.5 leading-none">
-                              {invoice.emailSentAt ? new Date(invoice.emailSentAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}
-                            </span>
-                            <span className="text-[10px] text-muted-foreground leading-none">
-                              {invoice.emailSentAt ? new Date(invoice.emailSentAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }) : ''}
-                            </span>
-                          </div>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">Not Sent</span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <Select
-                          value={invoice.status}
-                          onValueChange={(val) => handleStatusChange(invoice._id!, val)}
-                        >
-                          <SelectTrigger className={`h-8 w-32 border-0 ${invoice.status === "paid"
-                            ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400"
-                            : invoice.status === "sent"
-                              ? "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400"
-                              : invoice.status === "overdue"
-                                ? "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400"
-                                : "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300"
-                            }`}>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="draft">Draft</SelectItem>
-                            <SelectItem value="sent">Sent</SelectItem>
-                            <SelectItem value="paid">Paid</SelectItem>
-                            <SelectItem value="overdue">Overdue</SelectItem>
-                            <SelectItem value="cancelled">Cancelled</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex gap-2">
-                          <TooltipProvider>
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => handlePreview(invoice)}
-                                >
-                                  <Eye className="h-4 w-4" />
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent>
-                                <p>Preview Invoice</p>
-                              </TooltipContent>
-                            </Tooltip>
-                          </TooltipProvider>
-
-                          <TooltipProvider>
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => handleEdit(invoice._id!)}
-                                >
-                                  <Edit className="h-4 w-4" />
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent>
-                                <p>Edit Invoice</p>
-                              </TooltipContent>
-                            </Tooltip>
-                          </TooltipProvider>
-
-                          <TooltipProvider>
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => handleDownload(invoice)}
-                                >
-                                  <Download className="h-4 w-4" />
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent>
-                                <p>Download PDF</p>
-                              </TooltipContent>
-                            </Tooltip>
-                          </TooltipProvider>
-
-                          <TooltipProvider>
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => handleSendEmailClick(invoice)}
-                                >
-                                  <Mail className="h-4 w-4" />
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent>
-                                <p>Send Email</p>
-                              </TooltipContent>
-                            </Tooltip>
-                          </TooltipProvider>
-
-                          <TooltipProvider>
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => handleDeleteClick(invoice._id!)}
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent>
-                                <p>Delete Invoice</p>
-                              </TooltipContent>
-                            </Tooltip>
-                          </TooltipProvider>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : (
-                  <TableRow>
-                    <TableCell colSpan={7} className="text-center text-muted-foreground">
-                      No invoices found
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-muted-foreground">Not sent</span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <StatusSelect
+                        status={invoice.status}
+                        label={`Status of ${invoice.invoiceNumber}`}
+                        onChange={(status) => handleStatusChange(invoice._id!, status)}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex justify-end gap-0.5">
+                        <IconAction icon={Eye} label="Preview Invoice" onClick={() => handlePreview(invoice)} />
+                        <IconAction icon={Edit} label="Edit Invoice" onClick={() => handleEdit(invoice._id!)} />
+                        <IconAction icon={Download} label="Download PDF" onClick={() => handleDownload(invoice)} />
+                        <IconAction icon={Mail} label="Send Email" onClick={() => handleSendEmailClick(invoice)} />
+                        <IconAction icon={Trash2} label="Delete Invoice" danger onClick={() => handleDeleteClick(invoice._id!)} />
+                      </div>
                     </TableCell>
                   </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </CardContent>
+                ))
+              ) : (
+                <EmptyRow colSpan={8} title="No invoices found">
+                  {invoices.length > 0
+                    ? "Try another status or search."
+                    : "Create your first invoice and it will show up here."}
+                </EmptyRow>
+              )}
+            </TableBody>
+          </Table>
         </Card>
 
         {/* Preview Dialog */}
         <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
-          <DialogContent className="max-w-4xl h-[90vh] overflow-y-auto">
+          <DialogContent className="max-w-3xl">
             <DialogHeader>
               <DialogTitle>Invoice Preview</DialogTitle>
             </DialogHeader>
-            {selectedInvoice && (
-              <InvoicePreview {...getPreviewProps(selectedInvoice)} />
-            )}
+            {selectedInvoice && <InvoicePreview {...getPreviewProps(selectedInvoice)} />}
           </DialogContent>
         </Dialog>
 
-        {/* Delete Confirmation Dialog */}
-        <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Delete Invoice</DialogTitle>
-              <DialogDescription>
-                Are you sure you want to delete this invoice? This action cannot be undone.
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>
-                Cancel
-              </Button>
-              <Button variant="destructive" onClick={confirmDelete}>
-                Delete
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <ConfirmDialog
+          open={isDeleteDialogOpen}
+          onClose={() => setIsDeleteDialogOpen(false)}
+          onConfirm={confirmDelete}
+          title="Delete Invoice"
+          description="Are you sure you want to delete this invoice? This action cannot be undone."
+        />
 
         {/* Hidden Invoice for Download */}
         <div className="fixed left-[-9999px] top-0">
@@ -695,79 +542,75 @@ export default function InvoiceTrackerPage() {
         <Dialog open={isSendEmailOpen} onOpenChange={setIsSendEmailOpen}>
           <DialogContent className="max-w-2xl">
             <DialogHeader>
-              <DialogTitle className="flex items-center gap-2">
-                <Mail className="h-5 w-5 text-primary" /> Send Invoice via Email
-              </DialogTitle>
+              <DialogTitle>Send Invoice via Email</DialogTitle>
               <DialogDescription>
                 Confirm invoice details and recipient before sending.
               </DialogDescription>
             </DialogHeader>
             {emailInvoice && (
-              <div className="space-y-4 my-2">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <span className="text-xs font-semibold text-muted-foreground block">Customer Name</span>
-                    <span className="text-sm font-medium">{emailInvoice.customerName}</span>
+              <div className="space-y-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <p className="text-[13px] font-medium leading-none">Customer Name</p>
+                    <p className="py-2 text-sm">{emailInvoice.customerName}</p>
                   </div>
-                  <div className="space-y-1">
-                    <span className="text-xs font-semibold text-muted-foreground block">Customer Email</span>
+                  <div className="space-y-2">
+                    <Label htmlFor="email-recipient">Customer Email *</Label>
                     <Input
+                      id="email-recipient"
                       type="email"
                       value={emailRecipient}
                       onChange={(e) => setEmailRecipient(e.target.value)}
                       placeholder="customer@email.com"
-                      className="h-8 text-xs focus-visible:ring-primary/50"
                     />
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <span className="text-xs font-semibold text-muted-foreground block">Subject</span>
+                <div className="space-y-2">
+                  <Label htmlFor="email-subject">Subject</Label>
                   <Input
+                    id="email-subject"
                     value={emailSubject}
                     onChange={(e) => setEmailSubject(e.target.value)}
                     placeholder="Invoice Subject"
-                    className="h-8 text-xs focus-visible:ring-primary/50"
                   />
                 </div>
 
-                <div className="space-y-1">
-                  <span className="text-xs font-semibold text-muted-foreground block">Email Preview</span>
+                <div className="space-y-2">
+                  <Label htmlFor="email-body">Email Preview</Label>
                   <Textarea
+                    id="email-body"
                     value={emailBody}
                     onChange={(e) => setEmailBody(e.target.value)}
-                    rows={8}
-                    className="text-xs font-sans resize-y focus-visible:ring-primary/50"
+                    rows={9}
+                    className="resize-y"
                   />
                 </div>
 
-                <div className="bg-blue-50 dark:bg-blue-950/20 p-2.5 rounded border border-blue-100 dark:border-blue-900/40 text-[10px] text-blue-700 dark:text-blue-400">
-                  <strong>Attachment:</strong> Invoice-{emailInvoice.invoiceNumber.replace(/\//g, "-")}.pdf will be automatically generated and attached.
-                </div>
+                <p className="flex gap-2.5 rounded-lg bg-info-bg px-3.5 py-3 text-[13px] text-info">
+                  <Paperclip className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span className="min-w-0 break-words">
+                    <strong>Attachment:</strong>{" "}
+                    {`Invoice-${emailInvoice.invoiceNumber.replace(/\//g, "-")}.pdf`} will be
+                    automatically generated and attached.
+                  </span>
+                </p>
               </div>
             )}
             <DialogFooter>
               <Button
                 variant="outline"
-                size="sm"
                 onClick={() => setIsSendEmailOpen(false)}
                 disabled={isSendingEmail}
               >
                 Cancel
               </Button>
-              <Button
-                size="sm"
-                onClick={handleSendEmail}
-                disabled={isSendingEmail || !emailRecipient}
-                className="flex items-center gap-1.5"
-              >
+              <Button onClick={handleSendEmail} disabled={isSendingEmail || !emailRecipient}>
                 {isSendingEmail ? (
-                  <>
-                    {sendingEmailState === "generating_pdf" ? "Generating Attachment..." : "Sending Email..."}
-                  </>
+                  sendingEmailState === "generating_pdf" ? "Generating Attachment..." : "Sending Email..."
                 ) : (
                   <>
-                    <Mail className="h-3.5 w-3.5" /> Send Email
+                    <Mail className="h-4 w-4" /> Send Email
                   </>
                 )}
               </Button>

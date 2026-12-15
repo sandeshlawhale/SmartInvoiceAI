@@ -11,9 +11,11 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { GST_STATE_LIST } from "@/lib/gst";
+import { Textarea } from "@/components/ui/textarea";
+import { AddressFields } from "@/components/forms/address-fields";
+import { GstinDetails, GstinField } from "@/components/forms/gstin-field";
+import { TextField } from "@/components/forms/text-field";
 import { useToast } from "@/hooks/use-toast";
 import { Customer } from "@/types";
 import { formatPhoneNumber } from "@/lib/utils";
@@ -41,6 +43,7 @@ export function CustomerDialog({ onSuccess, initialName }: CustomerDialogProps) 
         state: "",
         pincode: "",
         gstin: "",
+        shippingAddress: "",
     });
 
     useEffect(() => {
@@ -54,6 +57,7 @@ export function CustomerDialog({ onSuccess, initialName }: CustomerDialogProps) 
                 state: editingCustomer.state || "",
                 pincode: editingCustomer.pincode || "",
                 gstin: editingCustomer.gstin || "",
+                shippingAddress: editingCustomer.shippingAddress || "",
             });
         } else {
             setFormData({
@@ -65,9 +69,22 @@ export function CustomerDialog({ onSuccess, initialName }: CustomerDialogProps) 
                 state: "",
                 pincode: "",
                 gstin: "",
+                shippingAddress: "",
             });
         }
     }, [editingCustomer, isCustomerModalOpen, initialName]);
+
+    /** Fills in details from the GSTIN. Typed values are kept unless replace is set. */
+    const applyGstDetails = (details: GstinDetails, replace: boolean) => {
+        setFormData((prev) => ({
+            ...prev,
+            name: ((replace || !prev.name) && details.name) || prev.name,
+            address: ((replace || !prev.address) && details.address) || prev.address,
+            city: ((replace || !prev.city) && details.city) || prev.city,
+            state: ((replace || !prev.state) && details.state) || prev.state,
+            pincode: ((replace || !prev.pincode) && details.pincode) || prev.pincode,
+        }));
+    };
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -139,76 +156,48 @@ export function CustomerDialog({ onSuccess, initialName }: CustomerDialogProps) 
                     </DialogDescription>
                 </DialogHeader>
                 <form onSubmit={handleSubmit} className="space-y-4">
-                    <div className="space-y-4">
-                        <div className="space-y-2">
-                            <Label>Name *</Label>
-                            <Input
-                                value={formData.name}
-                                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                                required
-                            />
-                        </div>
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <Label>Email</Label>
-                                <Input
-                                    type="email"
-                                    value={formData.email}
-                                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label>Phone</Label>
-                                <Input
-                                    value={formData.phone}
-                                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                                    placeholder="Enter 10-digit number"
-                                />
-                            </div>
-                        </div>
-                        <div className="space-y-2">
-                            <Label>Address</Label>
-                            <Input
-                                value={formData.address}
-                                onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                            />
-                        </div>
-                        <div className="grid grid-cols-3 gap-4">
-                            <div className="space-y-2">
-                                <Label>City</Label>
-                                <Input
-                                    value={formData.city}
-                                    onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label>State</Label>
-                                <Input
-                                    list="indian-states"
-                                    value={formData.state}
-                                    onChange={(e) => setFormData({ ...formData, state: e.target.value })}
-                                />
-                                <datalist id="indian-states">
-                                    {GST_STATE_LIST.map(({ code, name }) => (
-                                        <option key={code} value={name} />
-                                    ))}
-                                </datalist>
-                            </div>
-                            <div className="space-y-2">
-                                <Label>Pincode</Label>
-                                <Input
-                                    value={formData.pincode}
-                                    onChange={(e) => setFormData({ ...formData, pincode: e.target.value })}
-                                />
-                            </div>
-                        </div>
-                        <div className="space-y-2">
-                            <Label>GSTIN</Label>
-                            <Input
-                                value={formData.gstin}
-                                onChange={(e) => setFormData({ ...formData, gstin: e.target.value.toUpperCase() })}
-                            />
-                        </div>
+                    <GstinField
+                        value={formData.gstin}
+                        onChange={(gstin) => setFormData((prev) => ({ ...prev, gstin }))}
+                        onDetails={applyGstDetails}
+                    />
+                    <TextField
+                        label="Name"
+                        required
+                        value={formData.name}
+                        onChange={(name) => setFormData({ ...formData, name })}
+                        placeholder="Person or business name"
+                    />
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <TextField
+                            label="Email"
+                            type="email"
+                            value={formData.email}
+                            onChange={(email) => setFormData({ ...formData, email })}
+                            hint="Invoices are sent here"
+                        />
+                        <TextField
+                            label="Phone"
+                            type="tel"
+                            value={formData.phone}
+                            onChange={(phone) => setFormData({ ...formData, phone })}
+                            placeholder="Enter 10-digit number"
+                        />
+                    </div>
+                    <AddressFields
+                        value={formData}
+                        onChange={(changes) => setFormData((prev) => ({ ...prev, ...changes }))}
+                    />
+                    <div className="space-y-2">
+                        <Label htmlFor="shipping-address">Delivery address (only if different)</Label>
+                        <Textarea
+                            id="shipping-address"
+                            rows={2}
+                            value={formData.shippingAddress}
+                            onChange={(e) =>
+                                setFormData({ ...formData, shippingAddress: e.target.value })
+                            }
+                        />
                     </div>
                     <DialogFooter>
                         <Button variant="outline" type="button" onClick={onCloseCustomerModal}>

@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { name, email, phone, address, city, state, pincode, gstin } = body;
+    const { name, email, phone, address, city, state, pincode, gstin, shippingAddress } = body;
 
     if (!name) {
       return NextResponse.json(
@@ -75,6 +75,7 @@ export async function POST(request: NextRequest) {
       state,
       pincode,
       gstin,
+      shippingAddress,
     });
 
     return NextResponse.json(customer, { status: 201 });

@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import Product from "@/models/Product";
 import { cleanIncludes } from "@/lib/product-utils";
+import { isProductNameTaken } from "@/lib/sync-products";
 
 export async function GET(
   request: NextRequest,
@@ -50,7 +51,7 @@ export async function PUT(
     }
 
     const body = await request.json();
-    const { name, price, gst, hsnCode, category, includes } = body;
+    const { name, price, gst, hsnCode, category, includes, type, description, unit } = body;
 
     // Only update the fields that were sent
     const updates: Record<string, unknown> = {};
@@ -59,9 +60,19 @@ export async function PUT(
     if (gst !== undefined) updates.gst = Number(gst);
     if (hsnCode !== undefined) updates.hsnCode = hsnCode;
     if (category !== undefined) updates.category = category;
+    if (type !== undefined) updates.type = type;
+    if (description !== undefined) updates.description = description;
+    if (unit !== undefined) updates.unit = unit;
     if (includes !== undefined) updates.includes = cleanIncludes(includes);
 
     await connectDB();
+
+    if (name !== undefined && (await isProductNameTaken(session.user.id, name, params.id))) {
+      return NextResponse.json(
+        { error: `You already have a product called "${name.trim()}"` },
+        { status: 409 }
+      );
+    }
 
     const product = await Product.findOneAndUpdate(
       { _id: params.id, userId: session.user.id },

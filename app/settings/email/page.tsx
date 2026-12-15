@@ -8,8 +8,10 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Mail, Save, Sparkles, AlertCircle } from "lucide-react";
+import { ListSkeleton, PageIntro } from "@/components/layout/list-page";
+import { fillEmailTemplate } from "@/lib/email-template";
+import { formatCurrency, formatDate } from "@/lib/utils";
+import { Save } from "lucide-react";
 
 export default function EmailSettingsPage() {
   const [loading, setLoading] = useState(true);
@@ -123,183 +125,145 @@ export default function EmailSettingsPage() {
   };
 
   const variables = [
-    { name: "{{customerName}}", desc: "Customer's Name" },
-    { name: "{{businessName}}", desc: "Your Business Name" },
-    { name: "{{invoiceNumber}}", desc: "Invoice ID" },
-    { name: "{{invoiceDate}}", desc: "Date of Issue" },
-    { name: "{{totalAmount}}", desc: "Grand Total" },
-    { name: "{{dueDate}}", desc: "Due Date" },
+    { name: "{{customerName}}", desc: "Customer's Name", sample: "Rohan Gupta" },
+    { name: "{{businessName}}", desc: "Your Business Name", sample: "Your Business" },
+    { name: "{{invoiceNumber}}", desc: "Invoice ID", sample: "INV/26-27/001" },
+    { name: "{{invoiceDate}}", desc: "Date of Issue", sample: formatDate("2026-12-15") },
+    { name: "{{totalAmount}}", desc: "Grand Total", sample: formatCurrency(3150) },
+    { name: "{{dueDate}}", desc: "Due Date", sample: formatDate("2026-12-30") },
   ];
+
+  const preview = fillEmailTemplate(
+    { subject, body, reviewLink, signature },
+    Object.fromEntries(variables.map((v) => [v.name, v.sample]))
+  );
 
   if (loading) {
     return (
       <DashboardLayout>
-        <div className="space-y-6 max-w-4xl mx-auto">
-          <div className="space-y-2">
-            <Skeleton className="h-9 w-48" />
-            <Skeleton className="h-5 w-80" />
-          </div>
-          <Card>
-            <CardContent className="p-6 space-y-6">
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-32 w-full" />
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-20 w-full" />
-            </CardContent>
-          </Card>
-        </div>
+        <ListSkeleton />
       </DashboardLayout>
     );
   }
 
   return (
     <DashboardLayout>
-      <div className="space-y-6 max-w-4xl mx-auto pb-8">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-blue-600 bg-clip-text text-transparent flex items-center gap-2">
-            <Mail className="h-8 w-8 text-primary" /> Email Template
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            Configure the default subject, message, and review links for your invoice emails.
-          </p>
-        </div>
+      <PageIntro>
+        Configure the default subject, message, and review links for your invoice emails.
+      </PageIntro>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {/* Main settings form */}
-          <div className="md:col-span-2 space-y-6">
-            <Card className="border-border/60 shadow-md">
-              <CardHeader className="pb-4">
-                <CardTitle className="text-lg">Template Configuration</CardTitle>
-                <CardDescription>
-                  Modify the subject line, body text, and email footer.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="emailSubject" className="font-semibold text-sm">
-                    Email Subject
-                  </Label>
-                  <Input
-                    id="emailSubject"
-                    ref={subjectRef}
-                    value={subject}
-                    onChange={(e) => setSubject(e.target.value)}
-                    onFocus={() => setLastFocusedField("subject")}
-                    placeholder="Invoice {{invoiceNumber}} from {{businessName}}"
-                    className="focus-visible:ring-primary/50"
-                  />
-                </div>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
+        <Card>
+          <CardHeader>
+            <CardTitle>Template Configuration</CardTitle>
+            <CardDescription>Modify the subject line, body text, and email footer.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            <div className="space-y-2">
+              <Label htmlFor="emailSubject">Email Subject</Label>
+              <Input
+                id="emailSubject"
+                ref={subjectRef}
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+                onFocus={() => setLastFocusedField("subject")}
+                placeholder="Invoice {{invoiceNumber}} from {{businessName}}"
+              />
+            </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="emailBody" className="font-semibold text-sm">
-                    Email Body
-                  </Label>
-                  <Textarea
-                    id="emailBody"
-                    ref={bodyRef}
-                    value={body}
-                    onChange={(e) => setBody(e.target.value)}
-                    onFocus={() => setLastFocusedField("body")}
-                    rows={12}
-                    placeholder="Write your email template body here..."
-                    className="font-sans resize-y focus-visible:ring-primary/50 min-h-[300px]"
-                  />
-                </div>
+            <div className="space-y-2">
+              <Label htmlFor="emailBody">Email Body</Label>
+              <Textarea
+                id="emailBody"
+                ref={bodyRef}
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                onFocus={() => setLastFocusedField("body")}
+                rows={12}
+                placeholder="Write your email template body here..."
+                className="min-h-[280px] resize-y"
+              />
+            </div>
 
-                <div className="space-y-2">
-                  <div className="flex justify-between items-center">
-                    <Label htmlFor="reviewLink" className="font-semibold text-sm">
-                      Review Link <span className="text-xs text-muted-foreground font-normal">(Optional)</span>
-                    </Label>
-                  </div>
-                  <Input
-                    id="reviewLink"
-                    value={reviewLink}
-                    onChange={(e) => setReviewLink(e.target.value)}
-                    placeholder="https://g.page/r/your-review-url"
-                    className="focus-visible:ring-primary/50"
-                  />
-                  <p className="text-xs text-muted-foreground flex items-center gap-1">
-                    <AlertCircle className="h-3 w-3 text-muted-foreground shrink-0" />
-                    If left empty, the review section block will be omitted from emails.
-                  </p>
-                </div>
+            <div className="space-y-2">
+              <Label htmlFor="reviewLink">Review Link (Optional)</Label>
+              <Input
+                id="reviewLink"
+                value={reviewLink}
+                onChange={(e) => setReviewLink(e.target.value)}
+                placeholder="https://g.page/r/your-review-url"
+              />
+              <p className="text-xs text-muted-foreground">
+                If left empty, the review section block will be omitted from emails.
+              </p>
+            </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="emailSignature" className="font-semibold text-sm">
-                    Email Signature <span className="text-xs text-muted-foreground font-normal">(Optional)</span>
-                  </Label>
-                  <Textarea
-                    id="emailSignature"
-                    ref={signatureRef}
-                    value={signature}
-                    onChange={(e) => setSignature(e.target.value)}
-                    onFocus={() => setLastFocusedField("signature")}
-                    rows={4}
-                    placeholder="Your Name&#10;Your Title&#10;Email / Phone&#10;Website"
-                    className="font-mono text-xs resize-y focus-visible:ring-primary/50"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    This signature will automatically append to the end of every invoice email.
-                  </p>
-                </div>
+            <div className="space-y-2">
+              <Label htmlFor="emailSignature">Email Signature (Optional)</Label>
+              <Textarea
+                id="emailSignature"
+                ref={signatureRef}
+                value={signature}
+                onChange={(e) => setSignature(e.target.value)}
+                onFocus={() => setLastFocusedField("signature")}
+                rows={4}
+                placeholder="Your Name&#10;Your Title&#10;Email / Phone&#10;Website"
+                className="resize-y"
+              />
+              <p className="text-xs text-muted-foreground">
+                This signature will automatically append to the end of every invoice email.
+              </p>
+            </div>
 
-                <div className="flex justify-end pt-2">
-                  <Button onClick={handleSave} disabled={saving} className="px-6 flex items-center gap-2">
-                    {saving ? (
-                      "Saving..."
-                    ) : (
-                      <>
-                        <Save className="h-4 w-4" /> Save Template
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
+            <div className="flex justify-end">
+              <Button onClick={handleSave} disabled={saving}>
+                <Save className="h-4 w-4" />
+                {saving ? "Saving..." : "Save Template"}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
 
-          {/* Placeholders / Instructions helper */}
-          <div className="space-y-6">
-            <Card className="border-border/60 shadow-md sticky top-6 bg-accent/10">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-md flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-primary" /> Available Variables
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Click on any variable below to insert it at your cursor in the active input field (Subject, Body, or Signature).
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="grid grid-cols-1 gap-2">
-                  {variables.map((v) => (
-                    <button
-                      key={v.name}
-                      type="button"
-                      onClick={() => insertVariable(v.name)}
-                      className="flex flex-col items-start p-2 rounded-lg bg-card border border-border/40 hover:border-primary/50 hover:bg-primary/5 text-left transition-all group"
-                    >
-                      <span className="text-xs font-mono font-semibold text-primary group-hover:text-blue-600">
-                        {v.name}
-                      </span>
-                      <span className="text-[10px] text-muted-foreground mt-0.5">
-                        {v.desc}
-                      </span>
-                    </button>
-                  ))}
-                </div>
+        <div className="min-w-0 space-y-5">
+          <Card>
+            <CardHeader>
+              <CardTitle>Available Variables</CardTitle>
+              <CardDescription>
+                Click a variable to insert it at your cursor in the Subject, Body, or Signature.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="divide-y">
+                {variables.map((v) => (
+                  <button
+                    key={v.name}
+                    type="button"
+                    onClick={() => insertVariable(v.name)}
+                    className="group flex min-h-10 w-full flex-wrap items-center justify-between gap-x-3 rounded py-2 text-left text-[13px] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:min-h-11"
+                  >
+                    <span className="font-medium text-link group-hover:underline">{v.name}</span>
+                    <span className="text-muted-foreground">{v.desc}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="mt-3 text-xs text-muted-foreground">
+                <strong className="font-semibold text-foreground">Pro Tip:</strong> Placeholders are
+                replaced with dynamic values in real-time before sending the invoice email to your
+                clients.
+              </p>
+            </CardContent>
+          </Card>
 
-                <div className="mt-4 p-3 rounded-lg bg-yellow-50 dark:bg-yellow-950/20 border border-yellow-200 dark:border-yellow-900/40">
-                  <p className="text-[11px] text-yellow-800 dark:text-yellow-400 font-medium">
-                    Pro Tip
-                  </p>
-                  <p className="text-[10px] text-yellow-700 dark:text-yellow-500 mt-1 leading-relaxed">
-                    Placeholders are replaced with dynamic values in real-time before sending the invoice email to your clients.
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
+          <Card>
+            <CardHeader>
+              <CardTitle>What your customer sees</CardTitle>
+              <CardDescription>With sample details filled in.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3 break-words text-sm">
+              <p className="font-semibold">{preview.subject}</p>
+              <p className="whitespace-pre-line text-[13px] leading-relaxed">{preview.body}</p>
+            </CardContent>
+          </Card>
         </div>
       </div>
     </DashboardLayout>

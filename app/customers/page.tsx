@@ -2,7 +2,15 @@
 
 import { useState, useEffect } from "react";
 import { DashboardLayout } from "@/components/layout/dashboard-layout";
-import { Button } from "@/components/ui/button";
+import {
+  EmptyRow,
+  ListCard,
+  ListSkeleton,
+  PageAction,
+  PageIntro,
+} from "@/components/layout/list-page";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { IconAction } from "@/components/ui/icon-action";
 import { CustomerDialog } from "@/components/customers/customer-dialog";
 import { useModalStore } from "@/store/useModalStore";
 import {
@@ -13,17 +21,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Edit, Trash2 } from "lucide-react";
+import { Edit, Trash2 } from "lucide-react";
 import type { Customer } from "@/types";
 
 export default function CustomersPage() {
@@ -90,103 +89,70 @@ export default function CustomersPage() {
   if (loading) {
     return (
       <DashboardLayout>
-        <div className="flex items-center justify-center h-64">
-          <p>Loading...</p>
-        </div>
+        <ListSkeleton />
       </DashboardLayout>
     );
   }
 
   return (
-    <DashboardLayout>
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-muted-foreground">Manage your customer database</p>
-          </div>
-          <Button onClick={() => onOpenCustomerModal()}>
-            <Plus className="mr-2 h-4 w-4" />
-            Add Customer
-          </Button>
-        </div>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Customer List</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Phone</TableHead>
-                  <TableHead>GSTIN</TableHead>
-                  <TableHead>Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {customers.length > 0 ? (
-                  customers.map((customer) => (
-                    <TableRow key={customer._id}>
-                      <TableCell className="font-medium">
-                        {customer.name}
-                      </TableCell>
-                      <TableCell>{customer.email || "-"}</TableCell>
-                      <TableCell>{customer.phone || "-"}</TableCell>
-                      <TableCell>{customer.gstin || "-"}</TableCell>
-                      <TableCell>
-                        <div className="flex gap-2">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => onOpenCustomerModal(customer)}
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleDeleteClick(customer._id!)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : (
-                  <TableRow>
-                    <TableCell colSpan={5} className="text-center text-muted-foreground">
-                      No customers found
+    <DashboardLayout actions={<PageAction label="Add Customer" onClick={() => onOpenCustomerModal()} />}>
+      <PageIntro>Manage your customer database</PageIntro>
+      <div>
+        <ListCard
+          title="Customer List"
+          aside={`${customers.length} ${customers.length === 1 ? "customer" : "customers"}`}
+        >
+          <Table>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead>Name</TableHead>
+                <TableHead>Email</TableHead>
+                <TableHead>Phone</TableHead>
+                <TableHead>GSTIN</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {customers.length > 0 ? (
+                customers.map((customer) => (
+                  <TableRow key={customer._id}>
+                    <TableCell className="min-w-[160px] font-semibold">
+                      {customer.name}
+                    </TableCell>
+                    <TableCell>{customer.email || "-"}</TableCell>
+                    <TableCell>{customer.phone || "-"}</TableCell>
+                    <TableCell>{customer.gstin || "-"}</TableCell>
+                    <TableCell>
+                      <div className="flex justify-end gap-0.5">
+                        <IconAction icon={Edit} label="Edit customer" onClick={() => onOpenCustomerModal(customer)} />
+                        <IconAction
+                          icon={Trash2}
+                          label="Delete customer"
+                          danger
+                          onClick={() => handleDeleteClick(customer._id!)}
+                        />
+                      </div>
                     </TableCell>
                   </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+                ))
+              ) : (
+                <EmptyRow colSpan={5} title="No customers found">
+                  Add a customer here, or while you create an invoice.
+                </EmptyRow>
+              )}
+            </TableBody>
+          </Table>
+        </ListCard>
 
         <CustomerDialog onSuccess={fetchCustomers} />
 
-        <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Delete Customer</DialogTitle>
-              <DialogDescription>
-                Are you sure you want to delete this customer? This action cannot be undone.
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>
-                Cancel
-              </Button>
-              <Button variant="destructive" onClick={confirmDelete}>
-                Delete
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <ConfirmDialog
+          open={isDeleteDialogOpen}
+          onClose={() => setIsDeleteDialogOpen(false)}
+          onConfirm={confirmDelete}
+          title="Delete Customer"
+          description="Are you sure you want to delete this customer? This action cannot be undone."
+        />
       </div>
     </DashboardLayout>
   );

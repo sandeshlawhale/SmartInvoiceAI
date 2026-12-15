@@ -52,12 +52,12 @@ export function FileUploader({
           onClick={() => fileInputRef.current?.click()}
           className="w-full"
         >
-          <Upload className="mr-2 h-4 w-4" />
+          <Upload className="h-4 w-4" />
           Choose File
         </Button>
       </div>
       {file && (
-        <div className="flex items-center justify-between rounded-md border bg-background p-2">
+        <div className="flex items-center justify-between rounded-lg border px-3 py-1">
           <span className="text-sm text-muted-foreground">{file.name}</span>
           <Button
             type="button"

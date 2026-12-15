@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import Product from "@/models/Product";
 import { cleanIncludes } from "@/lib/product-utils";
+import { isProductNameTaken } from "@/lib/sync-products";
 
 export async function GET(request: NextRequest) {
   try {
@@ -48,9 +49,9 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { name, price, gst, hsnCode, category, includes } = body;
+    const { name, price, gst, hsnCode, category, includes, type, description, unit } = body;
 
-    if (!name || price === undefined || gst === undefined) {
+    if (!name?.trim() || price === undefined || gst === undefined) {
       return NextResponse.json(
         { error: "Name, price, and GST are required" },
         { status: 400 }
@@ -59,6 +60,13 @@ export async function POST(request: NextRequest) {
 
     await connectDB();
 
+    if (await isProductNameTaken(session.user.id, name)) {
+      return NextResponse.json(
+        { error: `You already have a product called "${name.trim()}"` },
+        { status: 409 }
+      );
+    }
+
     const product = await Product.create({
       userId: session.user.id,
       name,
@@ -66,6 +74,9 @@ export async function POST(request: NextRequest) {
       gst: Number(gst),
       hsnCode,
       category,
+      type,
+      description,
+      unit,
       includes: cleanIncludes(includes),
     });
 

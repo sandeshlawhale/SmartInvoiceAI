@@ -3,112 +3,100 @@ import { FOOTER_LINKS, SOCIAL_LINKS } from "@/constants/links";
 import { Mail, MapPin } from "lucide-react";
 
 const iconMap: { [key: string]: React.ElementType } = {
-    Mail,
-    MapPin,
+  Mail,
+  MapPin,
 };
 
+const LinkColumn = ({ title, links }: { title: string; links: { name: string; href: string }[] }) => (
+  <div>
+    <h3 className="mb-3 text-sm font-semibold text-white">{title}</h3>
+    <ul>
+      {links.map((link) => (
+        <li key={link.name}>
+          <Link href={link.href} className="inline-block py-1.5 hover:text-white">
+            {link.name}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  </div>
+);
+
 export function Footer() {
-    return (
-        <footer
-            className="fixed bottom-0 left-0 right-0 bg-foreground text-background dark:bg-background dark:text-foreground py-8 -z-10 h-[500px] flex flex-col justify-between border-t"
-            style={{ height: '500px' }} // Explicit height for the reveal effect calculation
-        >
-            <div className="container max-w-6xl mx-auto px-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-12 mb-12">
-                    <div className="space-y-4">
-                        <h3 className="text-3xl font-bold">Smart Invoicing for<br />Modern Businesses</h3>
-                        <p className="text-muted-foreground max-w-md">
-                            Streamline your billing process with AI-powered automation.
-                            Create, track, and manage invoices effortlessly.
-                        </p>
-                        <div className="flex gap-4">
-                            {SOCIAL_LINKS.map((social) => {
-                                const Icon = social.icon;
-                                return (
-                                    <Link
-                                        key={social.name}
-                                        href={social.href}
-                                        className="p-2 bg-background/10 rounded-full hover:bg-background/20 transition-colors"
-                                    >
-                                        <Icon className="w-5 h-5" />
-                                    </Link>
-                                );
-                            })}
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 md:grid-cols-3 gap-8">
-                        <div className="space-y-4">
-                            <h4 className="font-semibold text-lg">Product</h4>
-                            <ul className="space-y-2 text-muted-foreground">
-                                {FOOTER_LINKS.product.map((link) => (
-                                    <li key={link.name}>
-                                        <Link href={link.href} className="hover:text-background transition-colors">
-                                            {link.name}
-                                        </Link>
-                                    </li>
-                                ))}
-                            </ul>
-                        </div>
-                        <div className="space-y-4">
-                            <h4 className="font-semibold text-lg">Company</h4>
-                            <ul className="space-y-2 text-muted-foreground">
-                                {FOOTER_LINKS.company.map((link) => (
-                                    <li key={link.name}>
-                                        <Link href={link.href} className="hover:text-background transition-colors">
-                                            {link.name}
-                                        </Link>
-                                    </li>
-                                ))}
-                            </ul>
-                        </div>
-                        <div className="space-y-4">
-                            <h4 className="font-semibold text-lg">Contact</h4>
-                            <ul className="space-y-4 text-muted-foreground">
-                                {FOOTER_LINKS.contact.map((item) => {
-                                    const Icon = iconMap[item.icon];
-                                    return (
-                                        <li key={item.name}>
-                                            <a href={item.href} className="flex gap-2 items-center hover:text-background transition-colors group">
-                                                <div>
-                                                    <Icon className="w-4 h-4" />
-                                                </div>
-                                                <span className="text-sm leading-relaxed">{item.name}</span>
-                                            </a>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                        </div>
-                    </div>
-                </div>
-                {/* Constrained container for the copyright and links */}
-                <div className="container w-full pb-4">
-                    <div className="flex flex-col md:flex-row justify-between items-center text-sm text-muted-foreground">
-                        <p>&copy; {new Date().getFullYear()} SmartInvoiceAi. All rights reserved.</p>
-                        <div className="flex gap-6 mt-4 md:mt-0">
-                            {FOOTER_LINKS.legal.map((link) => (
-                                <Link
-                                    key={link.name}
-                                    href={link.href}
-                                    className="hover:text-background transition-colors"
-                                >
-                                    {link.name}
-                                </Link>
-                            ))}
-                        </div>
-                    </div>
-                </div>
+  return (
+    <footer className="overflow-hidden bg-[#0b1220] pt-14 text-sm text-slate-300">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <div className="grid grid-cols-2 gap-10 lg:grid-cols-[2fr_1fr_1fr_1.6fr]">
+          <div className="max-sm:col-span-2">
+            <h2 className="mb-2.5 text-[22px] font-semibold leading-tight text-white">
+              Smart Invoicing for
+              <br />
+              Modern Businesses
+            </h2>
+            <p className="max-w-[38ch]">
+              Streamline your billing process with AI-powered automation. Create, track, and manage
+              invoices effortlessly.
+            </p>
+            <div className="mt-4 flex gap-2">
+              {SOCIAL_LINKS.map(({ name, href, icon: Icon }) => (
+                <Link
+                  key={name}
+                  href={href}
+                  aria-label={name}
+                  className="grid h-9 w-9 place-items-center rounded-lg border border-slate-700 hover:bg-slate-800 hover:text-white max-lg:h-11 max-lg:w-11"
+                >
+                  <Icon className="h-4 w-4" />
+                </Link>
+              ))}
             </div>
+          </div>
+          <LinkColumn title="Product" links={FOOTER_LINKS.product} />
+          <LinkColumn title="Company" links={FOOTER_LINKS.company} />
+          <div className="max-sm:col-span-2">
+            <h3 className="mb-3 text-sm font-semibold text-white">Contact</h3>
+            <ul>
+              {FOOTER_LINKS.contact.map((item) => {
+                const Icon = iconMap[item.icon];
+                const content = (
+                  <>
+                    <Icon className="h-4 w-4 shrink-0" />
+                    {item.name}
+                  </>
+                );
+                return (
+                  <li key={item.name}>
+                    {item.href ? (
+                      <a href={item.href} className="flex items-center gap-2 py-1.5 hover:text-white">
+                        {content}
+                      </a>
+                    ) : (
+                      <span className="flex items-center gap-2 py-1.5">{content}</span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
 
-            <div className="border-t border-background/20">
-                {/* Full width container for the large text to prevent overflow */}
-                <div className="w-full overflow-hidden">
-                    <h2 className="text-[12vw] leading-none font-bold text-center bg-gradient-to-b from-background/30 dark:from-foreground/30 to-transparent bg-clip-text text-transparent select-none whitespace-nowrap">
-                        SMARTINVOICE
-                    </h2>
-                </div>
-            </div>
-        </footer>
-    );
+        <div className="mt-12 flex flex-wrap justify-between gap-3 border-t border-slate-800 py-5 text-[13px] text-slate-400">
+          <p>&copy; {new Date().getFullYear()} SmartInvoiceAi. All rights reserved.</p>
+          <div className="flex gap-5">
+            {FOOTER_LINKS.legal.map((link) => (
+              <Link key={link.name} href={link.href} className="hover:text-white">
+                {link.name}
+              </Link>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <p
+        aria-hidden="true"
+        className="select-none whitespace-nowrap text-center text-[13.2vw] font-bold leading-[0.74] tracking-[-0.045em] text-slate-800"
+      >
+        SMARTINVOICE
+      </p>
+    </footer>
+  );
 }

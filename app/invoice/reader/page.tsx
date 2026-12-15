@@ -7,7 +7,9 @@ import { FileUploader } from "@/components/file-uploader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { ScanLine, FileText } from "lucide-react";
+import { PageIntro } from "@/components/layout/list-page";
+import { PreviewDesk } from "@/components/invoice/preview-desk";
+import { Clock, ScanLine, FileText } from "lucide-react";
 import type { Seller, InvoiceItem } from "@/types";
 
 interface InvoiceData {
@@ -159,90 +161,79 @@ export default function InvoiceReaderPage() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-6 relative">
-        {/* Coming Soon Overlay */}
-        <div className="absolute inset-0 z-50 flex items-center justify-center bg-background/60 backdrop-blur-sm rounded-lg">
-          <div className="text-center space-y-2">
-            <h2 className="text-4xl font-bold tracking-tight">Coming Soon</h2>
-            <p className="text-muted-foreground text-lg">
-              We are working hard to bring you this feature.
-            </p>
-          </div>
-        </div>
+      <PageIntro>Upload and extract invoice data using OCR + AI</PageIntro>
 
+      <div className="mb-5 flex gap-3 rounded-xl bg-info-bg px-4 py-3.5 text-sm text-info">
+        <Clock className="mt-0.5 h-4 w-4 shrink-0" />
         <div>
-          <p className="text-muted-foreground">Upload and extract invoice data using OCR + AI</p>
+          <p className="font-semibold">Coming Soon</p>
+          <p>We are working hard to bring you this feature. This is how it will work.</p>
         </div>
+      </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 opacity-50 pointer-events-none select-none">
+      {/* Remove `disabled` here to switch the reader on */}
+      <fieldset disabled className="grid min-w-0 items-start gap-5 xl:grid-cols-2">
+        <div className="min-w-0 space-y-5">
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <ScanLine className="h-5 w-5" />
+                <ScanLine className="h-4 w-4 text-primary" />
                 Upload Invoice
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <FileUploader
-                onFileSelect={handleFileSelect}
-                accept="image/*,.pdf"
-              />
-              {file && (
-                <div className="space-y-2">
-                  <p className="text-sm text-muted-foreground">
-                    File: {file.name}
-                  </p>
-                  <Button
-                    onClick={handleOCR}
-                    disabled={processing}
-                    className="w-full"
-                  >
-                    {processing ? "Processing..." : "Extract Invoice Data"}
-                  </Button>
-                </div>
-              )}
-
-              {ocrText && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-sm">Extracted Text</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <pre className="text-xs whitespace-pre-wrap max-h-64 overflow-y-auto">
-                      {ocrText}
-                    </pre>
-                  </CardContent>
-                </Card>
-              )}
+              <FileUploader onFileSelect={handleFileSelect} accept="image/*,.pdf" />
+              {file && <p className="text-sm text-muted-foreground">File: {file.name}</p>}
+              <Button onClick={handleOCR} disabled={processing || !file} className="w-full">
+                {processing ? "Processing..." : "Extract Invoice Data"}
+              </Button>
             </CardContent>
           </Card>
 
-          <div className="space-y-4">
-            {invoiceData && (
-              <>
-                <InvoicePreview
-                  invoiceNumber={invoiceData.invoice?.invoiceNumber || "INV-001"}
-                  invoiceDate={invoiceData.invoice?.date}
-                  dueDate={invoiceData.invoice?.dueDate}
-                  seller={invoiceData.seller}
-                  buyer={invoiceData.buyer}
-                  items={invoiceData.products || []}
-                  subtotal={invoiceData.totals?.subtotal || 0}
-                  totalGst={invoiceData.totals?.totalGst || 0}
-                  grandTotal={invoiceData.totals?.grandTotal || 0}
-                  notes={invoiceData.invoice?.notes}
-                  customization={customization || undefined}
-                />
-                <Button onClick={handleCreateInvoice} className="w-full">
-                  <FileText className="mr-2 h-4 w-4" />
-                  Create Invoice
-                </Button>
-              </>
-            )}
-          </div>
+          <Card>
+            <CardHeader>
+              <CardTitle>Extracted Text</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {ocrText ? (
+                <pre className="max-h-64 overflow-y-auto whitespace-pre-wrap text-xs">{ocrText}</pre>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  The text read from your file appears here, so you can check it.
+                </p>
+              )}
+            </CardContent>
+          </Card>
         </div>
-      </div>
+
+        {invoiceData ? (
+          <div className="min-w-0 space-y-4">
+            <InvoicePreview
+              invoiceNumber={invoiceData.invoice?.invoiceNumber || "INV-001"}
+              invoiceDate={invoiceData.invoice?.date}
+              dueDate={invoiceData.invoice?.dueDate}
+              seller={invoiceData.seller}
+              buyer={invoiceData.buyer}
+              items={invoiceData.products || []}
+              subtotal={invoiceData.totals?.subtotal || 0}
+              totalGst={invoiceData.totals?.totalGst || 0}
+              grandTotal={invoiceData.totals?.grandTotal || 0}
+              notes={invoiceData.invoice?.notes}
+              customization={customization || undefined}
+            />
+            <Button onClick={handleCreateInvoice} className="w-full">
+              <FileText className="h-4 w-4" />
+              Create Invoice
+            </Button>
+          </div>
+        ) : (
+          <PreviewDesk>
+            <p className="grid aspect-[148/210] w-full max-w-[148mm] place-items-center bg-card p-6 text-center text-sm text-muted-foreground">
+              The invoice read from your file appears here.
+            </p>
+          </PreviewDesk>
+        )}
+      </fieldset>
     </DashboardLayout>
   );
 }
-

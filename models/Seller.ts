@@ -11,6 +11,9 @@ export interface ISeller extends Document {
   phone?: string;
   email?: string;
   logo?: string;
+  pan?: string;
+  accountHolder?: string;
+  upiId?: string;
   bankName?: string;
   accountNumber?: string;
   ifscCode?: string;
@@ -64,6 +67,19 @@ const SellerSchema: Schema = new Schema(
     },
     logo: {
       type: String,
+    },
+    pan: {
+      type: String,
+      trim: true,
+      uppercase: true,
+    },
+    accountHolder: {
+      type: String,
+      trim: true,
+    },
+    upiId: {
+      type: String,
+      trim: true,
     },
     bankName: {
       type: String,

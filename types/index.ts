@@ -9,6 +9,7 @@ export interface Customer {
   state?: string;
   pincode?: string;
   gstin?: string;
+  shippingAddress?: string;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -20,6 +21,9 @@ export interface Product {
   price: number;
   gst: number;
   hsnCode?: string;
+  type?: "product" | "service";
+  description?: string;
+  unit?: string;
   category?: string;
   includes?: string[];
   createdAt?: string;
@@ -30,6 +34,7 @@ export interface InvoiceItem {
   productId?: string;
   name: string;
   quantity: number;
+  unit?: string;
   price: number;
   gst: number;
   total: number;
@@ -51,6 +56,7 @@ export interface Invoice {
   customerState?: string;
   customerPincode?: string;
   customerGstin?: string;
+  customerShippingAddress?: string;
   sellerId?: string;
   sellerDetails?: {
     businessName: string;
@@ -61,6 +67,12 @@ export interface Invoice {
     gstin?: string;
     phone?: string;
     email?: string;
+    pan?: string;
+    accountHolder?: string;
+    bankName?: string;
+    accountNumber?: string;
+    ifscCode?: string;
+    upiId?: string;
   };
   taxType?: "none" | "intra" | "inter";
   placeOfSupply?: string;
@@ -116,6 +128,9 @@ export interface Seller {
   phone?: string;
   email?: string;
   logo?: string;
+  pan?: string;
+  accountHolder?: string;
+  upiId?: string;
   bankName?: string;
   accountNumber?: string;
   ifscCode?: string;

@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
       "name email phone address gstin"
     );
     const products = await Product.find({ userId: session.user.id }).select(
-      "name price gst hsnCode includes"
+      "name price gst hsnCode unit description includes"
     );
 
     const systemPrompt = `You are an AI assistant that extracts structured invoice data from unstructured text.
@@ -64,6 +64,7 @@ Return ONLY valid JSON in this exact format:
     {
       "name": "string",
       "quantity": number,
+      "unit": "string or null",
       "price": number,
       "gst": number,
       "hsnCode": "string or null",
@@ -103,7 +104,7 @@ Return ONLY valid JSON in this exact format:
 
     // Match products with existing products
     if (parsedData.products) {
-      parsedData.products = parsedData.products.map((product: { name: string; price: number; gst: number; hsnCode?: string; includes?: string[] }) => {
+      parsedData.products = parsedData.products.map((product: { name: string; price: number; gst: number; hsnCode?: string; unit?: string; includes?: string[] }) => {
         const matchingProduct = products.find(
           (p) => normalizeName(p.name) === normalizeName(product.name)
         );
@@ -114,6 +115,8 @@ Return ONLY valid JSON in this exact format:
             price: product.price || matchingProduct.price,
             gst: product.gst || matchingProduct.gst,
             hsnCode: product.hsnCode || matchingProduct.hsnCode || null,
+            unit: product.unit || matchingProduct.unit,
+            description: matchingProduct.description,
             includes: includes.length > 0 ? includes : matchingProduct.includes || [],
           };
         }

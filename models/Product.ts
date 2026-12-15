@@ -6,6 +6,9 @@ export interface IProduct extends Document {
   price: number;
   gst: number;
   hsnCode?: string;
+  type?: "product" | "service";
+  description?: string;
+  unit?: string;
   category?: string;
   includes?: string[];
   createdAt: Date;
@@ -37,6 +40,19 @@ const ProductSchema: Schema = new Schema(
       default: 0,
     },
     hsnCode: {
+      type: String,
+      trim: true,
+    },
+    type: {
+      type: String,
+      enum: ["product", "service"],
+      default: "product",
+    },
+    description: {
+      type: String,
+      trim: true,
+    },
+    unit: {
       type: String,
       trim: true,
     },
