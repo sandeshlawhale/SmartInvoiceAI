@@ -3,10 +3,12 @@
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { Download, Printer } from "lucide-react";
 import { useReactToPrint } from "react-to-print";
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { GST_STATES, TaxType, localTaxName } from "@/lib/gst";
 import { formatDuration, formatPeriod, toIncludedItem } from "@/lib/service-period";
-import { DEFAULT_DESIGN, InvoiceDesign, brandColors } from "@/lib/invoice-design";
+import { amountInWords } from "@/lib/amount-in-words";
+import { qrImage, upiLink } from "@/lib/upi-qr";
+import { DEFAULT_DESIGN, INK, InvoiceDesign, brandColors } from "@/lib/invoice-design";
 import type { Duration, IncludedEntry } from "@/types";
 import { IconAction } from "@/components/ui/icon-action";
 import { FitSheet } from "@/components/invoice/fit-sheet";
@@ -133,6 +135,11 @@ export function InvoicePreview({
           padding: 0 !important;
           zoom: ${paper === "a4" ? Math.SQRT2 : 1};
         }
+        [data-band] {
+          margin: 0 !important;
+          padding: 12px 16px !important;
+          border-radius: 6px;
+        }
       }
     `,
   });
@@ -193,6 +200,34 @@ export function InvoicePreview({
     businessName: customization?.businessName?.trim() || seller?.businessName || "Smart Invoice AI",
   };
   const brand = brandColors(c.primaryColor);
+  const isModern = c.template === "modern";
+  const isMinimal = c.template === "minimal";
+  // Modern puts the header on a band of the brand color
+  const headerColors = isModern
+    ? { name: brand.onFill, title: brand.onFill, small: brand.onFill }
+    : { name: INK, title: brand.text, small: "#4b5563" };
+  const initialsStyle = isModern
+    ? { backgroundColor: brand.onFill, color: brand.fill }
+    : isMinimal
+      ? { border: `1px solid ${INK}`, color: INK }
+      : { backgroundColor: brand.fill, color: brand.onFill };
+  const tableHeadStyle = isModern
+    ? { backgroundColor: brand.tint, color: INK }
+    : isMinimal
+      ? { color: INK }
+      : { backgroundColor: brand.fill, color: brand.onFill };
+  const headCellStyle = isMinimal ? { borderBottom: `1px solid ${INK}` } : undefined;
+
+  const payLink = c.showUpiQr
+    ? upiLink({
+        upiId: seller?.upiId,
+        name: seller?.accountHolder || seller?.businessName,
+        amount: grandTotal,
+        note: `Invoice ${invoiceNumber}`,
+      })
+    : null;
+  const payQr = useMemo(() => payLink && qrImage(payLink), [payLink]);
+  const shownPaymentDetails = c.showPaymentDetails ? paymentDetails : [];
 
   const renderHeader = () => {
     const logoNode = c.showLogo && (
@@ -201,14 +236,13 @@ export function InvoicePreview({
           <img
             src={c.logoUrl}
             alt="Logo"
-            className="max-h-10 max-w-[100px] object-contain rounded"
+            className={`max-h-10 max-w-[100px] rounded object-contain ${isModern ? "bg-white p-1" : ""}`}
           />
         ) : (
           <div
             className="flex items-center justify-center rounded font-bold text-xs"
             style={{
-              backgroundColor: brand.fill,
-              color: brand.onFill,
+              ...initialsStyle,
               width: "36px",
               height: "36px",
             }}
@@ -223,18 +257,18 @@ export function InvoicePreview({
       <div className="shrink-0 whitespace-nowrap text-right">
         <h1
           className="text-base font-extrabold tracking-wider uppercase"
-          style={{ color: brand.text }}
+          style={{ color: headerColors.title }}
         >
           {isTaxInvoice ? "Tax Invoice" : "Invoice"}
         </h1>
-        <p className="text-[11px] font-bold text-gray-500">#{invoiceNumber}</p>
+        <p className="text-[11px] font-bold" style={{ color: headerColors.small }}>#{invoiceNumber}</p>
         {invoiceDate && (
-          <p className="text-gray-600 text-[9px] mt-0.5">
+          <p className="text-[9px] mt-0.5" style={{ color: headerColors.small }}>
             <span className="font-semibold">Date:</span> {formatDate(invoiceDate)}
           </p>
         )}
         {dueDate && (
-          <p className="text-gray-600 text-[9px]">
+          <p className="text-[9px]" style={{ color: headerColors.small }}>
             <span className="font-semibold">Due:</span> {formatDate(dueDate)}
           </p>
         )}
@@ -244,15 +278,15 @@ export function InvoicePreview({
     if (c.headerLayout === "layout2") {
       // Layout 2: Business Name, INVOICE (No logo)
       return (
-        <div className="flex justify-between items-start gap-4 border-b border-gray-200 pb-1">
+        <div className="flex justify-between items-start gap-4">
           <div>
             {c.showBusinessName && (
-              <h2 className="text-sm font-bold text-gray-900 uppercase tracking-wide">
+              <h2 className="text-sm font-bold uppercase tracking-wide" style={{ color: headerColors.name }}>
                 {c.businessName}
               </h2>
             )}
             {c.showTagline && c.tagline && (
-              <p className="text-[10px] text-gray-500 italic mt-0.5">{c.tagline}</p>
+              <p className="text-[10px] italic mt-0.5" style={{ color: headerColors.small }}>{c.tagline}</p>
             )}
           </div>
           {titleNode}
@@ -263,18 +297,18 @@ export function InvoicePreview({
     if (c.headerLayout === "layout3") {
       // Layout 3: Logo, Business Name, Tagline, INVOICE
       return (
-        <div className="flex flex-col border-b border-gray-200 pb-1.5 space-y-1">
+        <div className="flex flex-col space-y-1">
           <div className="flex justify-between items-start gap-4">
             <div className="space-y-1">
               {logoNode}
               <div>
                 {c.showBusinessName && (
-                  <h2 className="text-sm font-bold text-gray-900 uppercase tracking-wide">
+                  <h2 className="text-sm font-bold uppercase tracking-wide" style={{ color: headerColors.name }}>
                     {c.businessName}
                   </h2>
                 )}
                 {c.showTagline && c.tagline && (
-                  <p className="text-[10px] text-gray-500 italic mt-0.5">{c.tagline}</p>
+                  <p className="text-[10px] italic mt-0.5" style={{ color: headerColors.small }}>{c.tagline}</p>
                 )}
               </div>
             </div>
@@ -286,16 +320,16 @@ export function InvoicePreview({
 
     // Default Layout 1: Logo on Left, Business Name & INVOICE on Right
     return (
-      <div className="flex justify-between items-start gap-4 border-b border-gray-200 pb-1">
+      <div className="flex justify-between items-start gap-4">
         <div className="flex items-center gap-3">
           {logoNode}
           {c.showBusinessName && (
             <div>
-              <h2 className="text-sm font-bold text-gray-900 uppercase tracking-wide">
+              <h2 className="text-sm font-bold uppercase tracking-wide" style={{ color: headerColors.name }}>
                 {c.businessName}
               </h2>
               {c.showTagline && c.tagline && (
-                <p className="text-[10px] text-gray-500 italic mt-0.5">{c.tagline}</p>
+                <p className="text-[10px] italic mt-0.5" style={{ color: headerColors.small }}>{c.tagline}</p>
               )}
             </div>
           )}
@@ -363,7 +397,10 @@ export function InvoicePreview({
 
     return (
       <div data-pdf-keep className="pt-3 pb-3 w-full flex flex-col gap-1.5">
-        <div className="h-[2px] w-full mb-1" style={{ backgroundColor: brand.fill }} />
+        <div
+          className={`mb-1 w-full ${isMinimal ? "h-px" : "h-[2px]"}`}
+          style={{ backgroundColor: isMinimal ? "#d1d5db" : brand.fill }}
+        />
         {footerContent}
         {poweredByNode}
       </div>
@@ -376,7 +413,13 @@ export function InvoicePreview({
   const sheet = (
     <>
         {/* Header Section */}
-        {renderHeader()}
+        <div
+          data-band={isModern || undefined}
+          className={isModern ? "-mx-6 -mt-6 mb-1 px-6 pb-4 pt-5" : "border-b border-gray-200 pb-1.5"}
+          style={isModern ? { backgroundColor: brand.fill } : undefined}
+        >
+          {renderHeader()}
+        </div>
 
         {/* Customer & Seller Details */}
         <div className="grid grid-cols-2 gap-4 pt-1">
@@ -486,19 +529,19 @@ export function InvoicePreview({
             <thead>
               <tr
                 className="text-left font-bold text-[9px] uppercase tracking-wider"
-                style={{ backgroundColor: brand.fill, color: brand.onFill }}
+                style={tableHeadStyle}
               >
-                <th className="py-1 px-2 rounded-l">Description</th>
-                <th className="text-center py-1 w-14">Qty</th>
-                <th className="text-right py-1 w-20">Price</th>
-                {showGst && <th className="text-right py-1 w-12">GST</th>}
-                <th className="text-right py-1 w-20 pr-2 rounded-r">Total</th>
+                <th className={`py-1 ${isMinimal ? "pr-2" : "rounded-l px-2"}`} style={headCellStyle}>Description</th>
+                <th className="text-center py-1 w-14" style={headCellStyle}>Qty</th>
+                <th className="text-right py-1 w-20" style={headCellStyle}>Price</th>
+                {showGst && <th className="text-right py-1 w-12" style={headCellStyle}>GST</th>}
+                <th className={`w-20 py-1 text-right ${isMinimal ? "" : "rounded-r pr-2"}`} style={headCellStyle}>Total</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {items.map((item, index) => (
                 <tr key={index}>
-                  <td className="py-1 px-2">
+                  <td className={isMinimal ? "py-1 pr-2" : "px-2 py-1"}>
                     <p className="font-semibold text-gray-900 text-[10px]">
                       {item.name}
                     </p>
@@ -542,7 +585,7 @@ export function InvoicePreview({
                       {item.gst}%
                     </td>
                   )}
-                  <td className="text-right py-1 pr-2 align-top font-semibold text-gray-900 text-[10px]">
+                  <td className={`text-right py-1 align-top font-semibold text-gray-900 text-[10px] ${isMinimal ? "" : "pr-2"}`}>
                     {formatCurrency(item.total)}
                   </td>
                 </tr>
@@ -551,7 +594,7 @@ export function InvoicePreview({
               {/* Discount line item */}
               {discountAmount > 0 && (
                 <tr className="bg-red-50/30">
-                  <td className="py-1 px-2">
+                  <td className={isMinimal ? "py-1 pr-2" : "px-2 py-1"}>
                     <p className="font-semibold text-red-600 text-[10px]">
                       Discount: {discountName || "Discount"}
                     </p>
@@ -570,7 +613,7 @@ export function InvoicePreview({
                   {showGst && (
                     <td className="text-right py-1 align-top text-[10px] text-red-600">-</td>
                   )}
-                  <td className="text-right py-1 pr-2 align-top font-semibold text-[10px] text-red-600">
+                  <td className={`text-right py-1 align-top font-semibold text-[10px] text-red-600 ${isMinimal ? "" : "pr-2"}`}>
                     -{formatCurrency(discountAmount)}
                   </td>
                 </tr>
@@ -586,16 +629,26 @@ export function InvoicePreview({
         >
           {/* Left: payment details and notes */}
           <div className="w-1/2 pr-6 space-y-1">
-            {c.showPaymentDetails && paymentDetails.length > 0 && (
-              <div className="p-1.5">
+            {(shownPaymentDetails.length > 0 || payQr) && (
+              <div className={isMinimal ? "py-1.5" : "p-1.5"}>
                 <h4 className="font-bold text-[8px] uppercase tracking-wider text-gray-500 mb-0.5">
                   Payment Details
                 </h4>
-                {paymentDetails.map(([label, value]) => (
-                  <p key={label} className="text-[8px] text-gray-700 leading-snug">
-                    {label}: <span className="font-semibold">{value}</span>
-                  </p>
-                ))}
+                <div className="flex items-start gap-3">
+                  {payQr && (
+                    <div className="shrink-0 pt-0.5 text-center">
+                      <img src={payQr} alt="QR code to pay with UPI" width={68} height={68} />
+                      <p className="pt-0.5 text-[8px] text-gray-600">Scan to pay</p>
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    {shownPaymentDetails.map(([label, value]) => (
+                      <p key={label} className="break-words text-[8px] leading-snug text-gray-700">
+                        {label}: <span className="font-semibold">{value}</span>
+                      </p>
+                    ))}
+                  </div>
+                </div>
               </div>
             )}
             {notes && (
@@ -634,10 +687,20 @@ export function InvoicePreview({
                 <span>{formatCurrency(amount)}</span>
               </div>
             ))}
-            <div className="border-t border-gray-300 pt-0.5 flex justify-between font-bold text-[10px] text-gray-900">
+            <div
+              className={`flex justify-between text-[10px] font-bold text-gray-900 ${
+                isModern ? "-mx-1.5 rounded px-1.5 py-1" : "border-t border-gray-300 pt-0.5"
+              }`}
+              style={isModern ? { backgroundColor: brand.tint } : undefined}
+            >
               <span>Grand Total</span>
               <span>{formatCurrency(grandTotal)}</span>
             </div>
+            {c.showAmountInWords && grandTotal > 0 && (
+              <p className="pt-0.5 text-[8px] leading-snug text-gray-600">
+                {amountInWords(grandTotal)}
+              </p>
+            )}
             {reverseCharge && (
               <p className="pt-0.5 text-[8px] text-gray-600">
                 GST is payable by the customer under reverse charge.

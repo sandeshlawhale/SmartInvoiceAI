@@ -8,6 +8,7 @@ export interface IInvoiceCustomization extends Document {
   businessNameChosen?: boolean;
   tagline?: string;
   primaryColor: string;
+  template?: string;
   paperSize?: string;
   headerLayout: string;
   footerLayout: string;
@@ -28,6 +29,8 @@ export interface IInvoiceCustomization extends Document {
   showPaymentDetails?: boolean;
   showTerms?: boolean;
   showSignature?: boolean;
+  showUpiQr?: boolean;
+  showAmountInWords?: boolean;
   thankYouMessage: string;
   notes: string;
   website?: string;
@@ -71,12 +74,15 @@ const InvoiceCustomizationSchema: Schema = new Schema(
       default: "#3b82f6", // Default Indigo/Blue color
     },
     // Settings without a default here get it from DEFAULT_DESIGN
+    template: String,
     paperSize: String,
     showHsn: Boolean,
     showServiceDates: Boolean,
     showPaymentDetails: Boolean,
     showTerms: Boolean,
     showSignature: Boolean,
+    showUpiQr: Boolean,
+    showAmountInWords: Boolean,
     headerLayout: {
       type: String,
       enum: ["layout1", "layout2", "layout3"],

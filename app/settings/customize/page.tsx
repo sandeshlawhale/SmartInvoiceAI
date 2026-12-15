@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Building2, Eye, FileText, Palette, PanelBottom, PanelTop, RotateCcw } from "lucide-react";
+import { Building2, Eye, FileText, LayoutTemplate, Palette, PanelBottom, PanelTop, RotateCcw } from "lucide-react";
 import {
   ImageField,
   LayoutPicker,
@@ -113,7 +113,13 @@ const FOOTER_LAYOUTS = [
   },
 ];
 
-const SECTIONS = { branding: true, header: true, details: true, content: true, footer: true };
+const TEMPLATES: { value: InvoiceDesign["template"]; label: string }[] = [
+  { value: "classic", label: "Classic" },
+  { value: "modern", label: "Modern" },
+  { value: "minimal", label: "Minimal" },
+];
+
+const SECTIONS = { template: true, branding: true, header: true, details: true, content: true, footer: true };
 
 export default function CustomizeInvoicePage() {
   const { design, failed, retry, change } = useInvoiceDesign("/api/invoice-customization");
@@ -195,6 +201,27 @@ export default function CustomizeInvoicePage() {
     <DashboardLayout>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-5">
+          <CollapsibleCard title="Template" icon={LayoutTemplate} {...section("template")}>
+            <LayoutPicker
+              title="Choose a look, then adjust it below"
+              tall
+              value={design.template}
+              onChange={(template) => change({ template })}
+              options={TEMPLATES.map((template) => ({
+                ...template,
+                sketch: (
+                  <FitSheet>
+                    <InvoicePreview
+                      {...sample}
+                      customization={{ ...design, template: template.value }}
+                      showActions={false}
+                    />
+                  </FitSheet>
+                ),
+              }))}
+            />
+          </CollapsibleCard>
+
           <CollapsibleCard title="Branding" icon={Palette} {...section("branding")}>
             <div className="space-y-5">
               <div className="grid gap-5 sm:grid-cols-2">
@@ -324,6 +351,14 @@ export default function CustomizeInvoicePage() {
               {row("showHsn", "HSN/SAC codes", "Usually needed on GST invoices to other businesses")}
               {row("showServiceDates", "Service dates")}
               {row("showPaymentDetails", "Bank and UPI details")}
+              {row(
+                "showUpiQr",
+                "UPI QR code",
+                seller && !seller.upiId
+                  ? "Add a UPI ID to the seller in Profiles to show it"
+                  : "Opens the customer's UPI app with the amount filled in"
+              )}
+              {row("showAmountInWords", "Amount in words")}
               {row(
                 "showTerms",
                 "Terms & Conditions",

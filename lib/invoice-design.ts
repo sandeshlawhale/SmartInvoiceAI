@@ -6,6 +6,7 @@ export interface InvoiceDesign {
   businessName: string;
   tagline: string;
   primaryColor: string;
+  template: "classic" | "modern" | "minimal";
   paperSize: "a4" | "a5";
   headerLayout: "layout1" | "layout2" | "layout3";
   footerLayout: "layout1" | "layout2" | "layout3";
@@ -26,6 +27,8 @@ export interface InvoiceDesign {
   showPaymentDetails: boolean;
   showTerms: boolean;
   showSignature: boolean;
+  showUpiQr: boolean;
+  showAmountInWords: boolean;
   thankYouMessage: string;
   notes: string;
   website: string;
@@ -38,6 +41,7 @@ export const DEFAULT_DESIGN: InvoiceDesign = {
   businessName: "",
   tagline: "",
   primaryColor: "#3b82f6",
+  template: "classic",
   paperSize: "a4",
   headerLayout: "layout1",
   footerLayout: "layout1",
@@ -58,6 +62,8 @@ export const DEFAULT_DESIGN: InvoiceDesign = {
   showPaymentDetails: true,
   showTerms: true,
   showSignature: true,
+  showUpiQr: true,
+  showAmountInWords: true,
   thankYouMessage: "Thank you for your business!",
   notes: "",
   website: "",
@@ -65,6 +71,7 @@ export const DEFAULT_DESIGN: InvoiceDesign = {
 };
 
 const CHOICES: Partial<Record<keyof InvoiceDesign, string[]>> = {
+  template: ["classic", "modern", "minimal"],
   paperSize: ["a4", "a5"],
   headerLayout: ["layout1", "layout2", "layout3"],
   footerLayout: ["layout1", "layout2", "layout3"],
@@ -114,7 +121,7 @@ export function completeDesign(saved: unknown): InvoiceDesign {
 }
 
 const WHITE = "#ffffff";
-const INK = "#111827";
+export const INK = "#111827";
 const READABLE = 4.5; // WCAG AA for small text
 
 const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -140,15 +147,21 @@ function darkenToReadable(hex: string): string {
   return color;
 }
 
+/** A very light version of a color. */
+const tintOf = (hex: string) =>
+  `#${channels(hex)
+    .map((value) => Math.round(255 - (255 - value) * 0.12).toString(16).padStart(2, "0"))
+    .join("")}`;
+
 /**
- * The brand color as it can be used on an invoice: `text` on white paper, and
- * `fill` as a background with `onFill` on it.
+ * The brand color as it can be used on an invoice: `text` on white paper,
+ * `fill` as a background with `onFill` on it, and `tint` behind dark text.
  */
 export function brandColors(color: string) {
   const brand = /^#[0-9a-f]{6}$/i.test(color) ? color : DEFAULT_DESIGN.primaryColor;
   const text = darkenToReadable(brand);
   // Light colors such as yellow stay as they are and get dark text instead
   return contrastWithWhite(brand) < 3
-    ? { text, fill: brand, onFill: INK }
-    : { text, fill: text, onFill: WHITE };
+    ? { text, fill: brand, onFill: INK, tint: tintOf(brand) }
+    : { text, fill: text, onFill: WHITE, tint: tintOf(brand) };
 }
