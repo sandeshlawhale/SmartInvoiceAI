@@ -128,15 +128,15 @@ const InvoiceCustomizationSchema: Schema = new Schema(
     },
     notes: {
       type: String,
-      default: "Create professional invoices effortlessly with Smart Invoice AI.",
+      default: "",
     },
     website: {
       type: String,
-      default: "www.smartinvoice.ai",
+      default: "",
     },
     socialLinks: {
       type: String,
-      default: "@smartinvoiceai",
+      default: "",
     },
   },
   {

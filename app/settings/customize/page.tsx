@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useRef } from "react";
 import { DashboardLayout } from "@/components/layout/dashboard-layout";
-import { useSaveStatusStore } from "@/store/useSaveStatusStore";
+import { useInvoiceDesign } from "@/hooks/use-invoice-design";
+import { type InvoiceDesign, brandColors } from "@/lib/invoice-design";
 import { CollapsibleCard } from "@/components/ui/collapsible-card";
 import { PreviewDesk } from "@/components/invoice/preview-desk";
 import { Label } from "@/components/ui/label";
@@ -16,31 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PanelBottom, PanelTop, Palette as PaletteIcon, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-interface Customization {
-  logoUrl: string;
-  signatureUrl: string;
-  businessName: string;
-  tagline: string;
-  primaryColor: string;
-  headerLayout: "layout1" | "layout2" | "layout3";
-  footerLayout: "layout1" | "layout2" | "layout3";
-  showLogo: boolean;
-  showBusinessName: boolean;
-  showTagline: boolean;
-  showPhone: boolean;
-  showEmail: boolean;
-  showWebsite: boolean;
-  showAddress: boolean;
-  showThankYou: boolean;
-  showNotes: boolean;
-  showWebsiteFooter: boolean;
-  showSocialLinks: boolean;
-  showPoweredBy: boolean;
-  thankYouMessage: string;
-  notes: string;
-  website: string;
-  socialLinks: string;
-}
+type Customization = InvoiceDesign;
 
 type BooleanKey = {
   [K in keyof Customization]: Customization[K] extends boolean ? K : never;
@@ -125,33 +102,7 @@ const LayoutPicker = ({
 );
 
 export default function CustomizeInvoicePage() {
-  const [loading, setLoading] = useState(true);
-  const { setSaveStatus } = useSaveStatusStore();
-  const [customization, setCustomization] = useState<Customization>({
-    logoUrl: "",
-    signatureUrl: "",
-    businessName: "",
-    tagline: "",
-    primaryColor: "#3b82f6",
-    headerLayout: "layout1",
-    footerLayout: "layout1",
-    showLogo: true,
-    showBusinessName: true,
-    showTagline: true,
-    showPhone: true,
-    showEmail: true,
-    showWebsite: true,
-    showAddress: true,
-    showThankYou: true,
-    showNotes: true,
-    showWebsiteFooter: true,
-    showSocialLinks: true,
-    showPoweredBy: true,
-    thankYouMessage: "Thank you for your business!",
-    notes: "Create professional invoices effortlessly with Smart Invoice AI.",
-    website: "www.smartinvoice.ai",
-    socialLinks: "@smartinvoiceai",
-  });
+  const { design: customization, failed, retry, change } = useInvoiceDesign("/api/invoice-customization");
 
   const [openSections, setOpenSections] = useState({
     branding: true,
@@ -161,83 +112,6 @@ export default function CustomizeInvoicePage() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
-  const isInitialMount = useRef(true);
-
-  // Fetch initial customization configuration
-  useEffect(() => {
-    async function loadCustomization() {
-      try {
-        const response = await fetch("/api/invoice-customization");
-        if (response.ok) {
-          const data = await response.json();
-          if (data) {
-            setCustomization({
-              logoUrl: data.logoUrl || "",
-              signatureUrl: data.signatureUrl || "",
-              businessName: data.businessName || "",
-              tagline: data.tagline || "",
-              primaryColor: data.primaryColor || "#3b82f6",
-              headerLayout: data.headerLayout || "layout1",
-              footerLayout: data.footerLayout || "layout1",
-              showLogo: data.showLogo !== false,
-              showBusinessName: data.showBusinessName !== false,
-              showTagline: data.showTagline !== false,
-              showPhone: data.showPhone !== false,
-              showEmail: data.showEmail !== false,
-              showWebsite: data.showWebsite !== false,
-              showAddress: data.showAddress !== false,
-              showThankYou: data.showThankYou !== false,
-              showNotes: data.showNotes !== false,
-              showWebsiteFooter: data.showWebsiteFooter !== false,
-              showSocialLinks: data.showSocialLinks !== false,
-              showPoweredBy: data.showPoweredBy !== false,
-              thankYouMessage: data.thankYouMessage || "Thank you for your business!",
-              notes: data.notes || "Create professional invoices effortlessly with Smart Invoice AI.",
-              website: data.website || "www.smartinvoice.ai",
-              socialLinks: data.socialLinks || "@smartinvoiceai",
-            });
-          }
-        }
-      } catch (error) {
-        console.error("Error loading customization:", error);
-      } finally {
-        setLoading(false);
-      }
-    }
-    loadCustomization();
-  }, []);
-
-  // Debounced auto-saving effect
-  useEffect(() => {
-    if (isInitialMount.current) {
-      if (!loading) {
-        isInitialMount.current = false;
-      }
-      return;
-    }
-
-    setSaveStatus("saving");
-    const timer = setTimeout(async () => {
-      try {
-        const response = await fetch("/api/invoice-customization", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(customization),
-        });
-
-        if (response.ok) {
-          setSaveStatus("saved");
-        } else {
-          setSaveStatus("error");
-        }
-      } catch (error) {
-        console.error("Error auto-saving customization:", error);
-        setSaveStatus("error");
-      }
-    }, 600); // 600ms debounce delay
-
-    return () => clearTimeout(timer);
-  }, [customization, loading, setSaveStatus]);
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -253,10 +127,7 @@ export default function CustomizeInvoicePage() {
 
       const reader = new FileReader();
       reader.onloadend = () => {
-        setCustomization((prev) => ({
-          ...prev,
-          logoUrl: reader.result as string,
-        }));
+        change({ logoUrl: reader.result as string });
       };
       reader.readAsDataURL(file);
     }
@@ -276,16 +147,13 @@ export default function CustomizeInvoicePage() {
     }
     const reader = new FileReader();
     reader.onload = () => {
-      setCustomization((prev) => ({ ...prev, signatureUrl: reader.result as string }));
+      change({ signatureUrl: reader.result as string });
     };
     reader.readAsDataURL(file);
   };
 
   const handleRemoveLogo = () => {
-    setCustomization((prev) => ({
-      ...prev,
-      logoUrl: "",
-    }));
+    change({ logoUrl: "" });
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -340,7 +208,23 @@ export default function CustomizeInvoicePage() {
     customField: "Payment Term: Net 15 days. Thank you for partnering with us!",
   };
 
-  if (loading) {
+  if (failed) {
+    return (
+      <DashboardLayout>
+        <div role="alert" className="rounded-xl border bg-card p-8 text-center">
+          <p className="font-medium">Your invoice design could not be loaded</p>
+          <p className="mb-4 mt-1 text-sm text-muted-foreground">
+            Nothing was changed. Check your connection and try again.
+          </p>
+          <Button type="button" onClick={retry}>
+            Try again
+          </Button>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  if (!customization) {
     return (
       <DashboardLayout>
         <div
@@ -359,7 +243,7 @@ export default function CustomizeInvoicePage() {
   }
 
   const set = <K extends keyof Customization>(key: K, value: Customization[K]) =>
-    setCustomization((prev) => ({ ...prev, [key]: value }));
+    change({ [key]: value });
 
   const toggles = (title: string, options: [BooleanKey, string][]) => (
     <div>
@@ -475,6 +359,11 @@ export default function CustomizeInvoicePage() {
                       {customization.primaryColor}
                     </span>
                   </div>
+                  {brandColors(customization.primaryColor).text !== customization.primaryColor && (
+                    <p className="text-xs text-muted-foreground">
+                      Text in this color is printed a little darker, so it is easy to read.
+                    </p>
+                  )}
                 </div>
 
                 <div className="min-w-0 space-y-2">
@@ -568,7 +457,7 @@ export default function CustomizeInvoicePage() {
                 ["showPhone", "Show Phone Number"],
                 ["showEmail", "Show Email Address"],
                 ["showWebsite", "Show Website"],
-                ["showAddress", "Show Address Details"],
+                ["showAddress", "Show Address (always on with a GSTIN)"],
               ])}
             </div>
           </CollapsibleCard>

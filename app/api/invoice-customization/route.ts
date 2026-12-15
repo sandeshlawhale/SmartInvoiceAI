@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import InvoiceCustomization from "@/models/InvoiceCustomization";
+import { completeDesign, readDesign } from "@/lib/invoice-design";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +32,7 @@ export async function GET() {
       customization.businessName = "";
     }
 
-    return NextResponse.json(customization, { status: 200 });
+    return NextResponse.json(completeDesign(customization.toObject()), { status: 200 });
   } catch (error: unknown) {
     console.error("Get invoice customization error:", error);
     const errorMessage = error instanceof Error ? error.message : "Internal server error";
@@ -50,21 +51,20 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await request.json();
-    
+    const { design: changes, invalid } = readDesign(await request.json());
+    if (invalid.length > 0) {
+      return NextResponse.json({ error: `Not valid: ${invalid.join(", ")}` }, { status: 400 });
+    }
+
     await connectDB();
 
     const customization = await InvoiceCustomization.findOneAndUpdate(
       { userId: session.user.id },
-      {
-        ...body,
-        businessNameChosen: true,
-        userId: session.user.id, // Ensure we don't overwrite user ID
-      },
+      { $set: { ...changes, ...("businessName" in changes && { businessNameChosen: true }) } },
       { upsert: true, new: true, runValidators: true }
     );
 
-    return NextResponse.json(customization, { status: 200 });
+    return NextResponse.json(completeDesign(customization.toObject()), { status: 200 });
   } catch (error: unknown) {
     console.error("Update invoice customization error:", error);
     const errorMessage = error instanceof Error ? error.message : "Internal server error";

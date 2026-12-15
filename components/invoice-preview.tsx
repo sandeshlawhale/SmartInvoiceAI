@@ -6,6 +6,7 @@ import { useReactToPrint } from "react-to-print";
 import { useRef } from "react";
 import { GST_STATES, TaxType, localTaxName } from "@/lib/gst";
 import { formatDuration, formatPeriod, toIncludedItem } from "@/lib/service-period";
+import { DEFAULT_DESIGN, InvoiceDesign, brandColors } from "@/lib/invoice-design";
 import type { Duration, IncludedEntry } from "@/types";
 import { IconAction } from "@/components/ui/icon-action";
 import { FitSheet } from "@/components/invoice/fit-sheet";
@@ -26,31 +27,7 @@ interface InvoiceItem {
   includes?: IncludedEntry[];
 }
 
-export interface InvoiceCustomizationData {
-  logoUrl?: string;
-  signatureUrl?: string;
-  businessName?: string;
-  tagline?: string;
-  primaryColor?: string;
-  headerLayout?: string;
-  footerLayout?: string;
-  showLogo?: boolean;
-  showBusinessName?: boolean;
-  showTagline?: boolean;
-  showPhone?: boolean;
-  showEmail?: boolean;
-  showWebsite?: boolean;
-  showAddress?: boolean;
-  showThankYou?: boolean;
-  showNotes?: boolean;
-  showWebsiteFooter?: boolean;
-  showSocialLinks?: boolean;
-  showPoweredBy?: boolean;
-  thankYouMessage?: string;
-  notes?: string;
-  website?: string;
-  socialLinks?: string;
-}
+export type InvoiceCustomizationData = Partial<InvoiceDesign>;
 
 interface InvoicePreviewProps {
   invoiceNumber?: string;
@@ -199,39 +176,13 @@ export function InvoicePreview({
     ["UPI", seller?.upiId],
   ].filter(([, value]) => value);
 
-  // Apply default branding settings if no customization object is present
-  const defaultCustomization = {
-    businessName: seller?.businessName || "Smart Invoice AI",
-    primaryColor: "#3b82f6",
-    headerLayout: "layout1",
-    footerLayout: "layout1",
-    showLogo: true,
-    showBusinessName: true,
-    showTagline: true,
-    showPhone: true,
-    showEmail: true,
-    showWebsite: true,
-    showAddress: true,
-    showThankYou: true,
-    showNotes: true,
-    showWebsiteFooter: true,
-    showSocialLinks: true,
-    showPoweredBy: true,
-    thankYouMessage: "Thank you for your business!",
-    notes: "Create professional invoices effortlessly with Smart Invoice AI.",
-    website: "www.smartinvoice.ai",
-    socialLinks: "@smartinvoiceai",
-    logoUrl: "",
-    signatureUrl: "",
-    tagline: "",
-  };
-
-  const c = {
-    ...defaultCustomization,
+  const c: InvoiceDesign = {
+    ...DEFAULT_DESIGN,
     ...customization,
     // Without a name of its own, the header uses the seller's
-    businessName: customization?.businessName?.trim() || defaultCustomization.businessName,
+    businessName: customization?.businessName?.trim() || seller?.businessName || "Smart Invoice AI",
   };
+  const brand = brandColors(c.primaryColor);
 
   const renderHeader = () => {
     const logoNode = c.showLogo && (
@@ -244,9 +195,10 @@ export function InvoicePreview({
           />
         ) : (
           <div
-            className="flex items-center justify-center rounded text-white font-bold text-xs"
+            className="flex items-center justify-center rounded font-bold text-xs"
             style={{
-              backgroundColor: c.primaryColor,
+              backgroundColor: brand.fill,
+              color: brand.onFill,
               width: "36px",
               height: "36px",
             }}
@@ -261,7 +213,7 @@ export function InvoicePreview({
       <div className="shrink-0 whitespace-nowrap text-right">
         <h1
           className="text-base font-extrabold tracking-wider uppercase"
-          style={{ color: c.primaryColor }}
+          style={{ color: brand.text }}
         >
           {isTaxInvoice ? "Tax Invoice" : "Invoice"}
         </h1>
@@ -356,7 +308,7 @@ export function InvoicePreview({
     );
 
     const websiteNode = c.showWebsiteFooter && c.website && (
-      <p className="text-[10px] font-bold" style={{ color: c.primaryColor }}>
+      <p className="text-[10px] font-bold" style={{ color: brand.text }}>
         {c.website}
       </p>
     );
@@ -366,8 +318,8 @@ export function InvoicePreview({
     );
 
     const poweredByNode = c.showPoweredBy && (
-      <div className="text-center text-[8px] text-gray-400 pt-1 border-t border-gray-100 w-full">
-        Powered by <span className="font-bold text-gray-500">Smart Invoice AI</span>
+      <div className="text-center text-[8px] text-gray-500 pt-1 border-t border-gray-100 w-full">
+        Powered by <span className="font-bold text-gray-600">Smart Invoice AI</span>
       </div>
     );
 
@@ -401,21 +353,15 @@ export function InvoicePreview({
 
     return (
       <div data-pdf-keep className="pt-3 pb-3 w-full flex flex-col gap-1.5">
-        <div className="h-[2px] w-full mb-1" style={{ backgroundColor: c.primaryColor }} />
+        <div className="h-[2px] w-full mb-1" style={{ backgroundColor: brand.fill }} />
         {footerContent}
         {poweredByNode}
       </div>
     );
   };
 
-  // Helper check for seller details rendering based on toggles
-  const hasSellerDetails =
-    (seller?.businessName && c.showBusinessName) ||
-    (seller?.address && c.showAddress) ||
-    (seller?.city && c.showAddress) ||
-    (seller?.phone && c.showPhone) ||
-    (seller?.email && c.showEmail) ||
-    (c.website && c.showWebsite);
+  // Invoices with GST have to show the seller's name, address and GSTIN
+  const showSellerAddress = c.showAddress || Boolean(seller?.gstin);
 
   const sheet = (
     <>
@@ -426,7 +372,7 @@ export function InvoicePreview({
         <div className="grid grid-cols-2 gap-4 pt-1">
           {/* Left: Customer (Bill To) */}
           <div className="text-left space-y-0.5">
-            <h3 className="text-[8px] font-extrabold uppercase tracking-wider text-gray-400">
+            <h3 className="text-[8px] font-extrabold uppercase tracking-wider text-gray-500">
               Bill To
             </h3>
             {buyer?.name && (
@@ -474,20 +420,20 @@ export function InvoicePreview({
 
           {/* Right: Seller (From) */}
           <div className="text-right space-y-0.5">
-            {hasSellerDetails && (
+            {seller && (
               <>
-                <h3 className="text-[8px] font-extrabold uppercase tracking-wider text-gray-400">
+                <h3 className="text-[8px] font-extrabold uppercase tracking-wider text-gray-500">
                   From
                 </h3>
-                {c.showBusinessName && seller?.businessName && (
+                {seller.businessName && (
                   <p className="font-bold text-[10px] capitalize text-gray-900">
                     {seller.businessName}
                   </p>
                 )}
-                {c.showAddress && seller?.address && (
+                {showSellerAddress && seller.address && (
                   <p className="text-gray-700 leading-tight">{seller.address}</p>
                 )}
-                {c.showAddress && (seller?.city || seller?.state || seller?.pincode) && (
+                {showSellerAddress && (seller.city || seller.state || seller.pincode) && (
                   <p className="text-gray-700 leading-tight">
                     {[
                       seller.city,
@@ -502,18 +448,18 @@ export function InvoicePreview({
                       .join("")}
                   </p>
                 )}
-                {seller?.gstin && (
+                {seller.gstin && (
                   <p className="text-gray-600 font-medium">
                     GSTIN: {seller.gstin}
                   </p>
                 )}
-                {!seller?.gstin && seller?.pan && (
+                {!seller.gstin && seller.pan && (
                   <p className="text-gray-600">PAN: {seller.pan}</p>
                 )}
-                {c.showPhone && seller?.phone && (
+                {c.showPhone && seller.phone && (
                   <p className="text-gray-600">Ph: {seller.phone}</p>
                 )}
-                {c.showEmail && seller?.email && (
+                {c.showEmail && seller.email && (
                   <p className="text-gray-600">{seller.email}</p>
                 )}
                 {c.showWebsite && c.website && (
@@ -530,7 +476,7 @@ export function InvoicePreview({
             <thead>
               <tr
                 className="text-left font-bold text-[9px] uppercase tracking-wider"
-                style={{ backgroundColor: c.primaryColor, color: "#ffffff" }}
+                style={{ backgroundColor: brand.fill, color: brand.onFill }}
               >
                 <th className="py-1 px-2 rounded-l">Description</th>
                 <th className="text-center py-1 w-14">Qty</th>
@@ -569,7 +515,7 @@ export function InvoicePreview({
                       </ul>
                     )}
                     {item.hsnCode && (
-                      <p className="text-[8px] text-gray-400 mt-0.5">
+                      <p className="text-[8px] text-gray-500 mt-0.5">
                         HSN/SAC: {item.hsnCode}
                       </p>
                     )}
