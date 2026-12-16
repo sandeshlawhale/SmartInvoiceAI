@@ -1,5 +1,5 @@
 import { Brand } from "@/components/brand";
-import { DemoInvoice } from "@/components/landing/demo-invoice";
+import { InvoiceWall } from "@/components/invoice-wall";
 
 interface AuthLayoutProps {
   title: string;
@@ -7,7 +7,7 @@ interface AuthLayoutProps {
   children: React.ReactNode;
 }
 
-/** Form on the left, a sample invoice on the right on wide screens. */
+/** Form on the left, a wall of invoices on the right on wide screens. */
 export function AuthLayout({ title, description, children }: AuthLayoutProps) {
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
@@ -19,8 +19,8 @@ export function AuthLayout({ title, description, children }: AuthLayoutProps) {
           {children}
         </div>
       </main>
-      <div className="hidden place-items-center bg-desk p-12 lg:grid">
-        <DemoInvoice className="max-w-[430px]" />
+      <div className="sticky top-0 hidden h-screen bg-background p-3 lg:block">
+        <InvoiceWall className="rounded-2xl" />
       </div>
     </div>
   );
