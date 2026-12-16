@@ -16,7 +16,6 @@ const PAGES: Record<string, { title: string; intro: string }> = {
   },
   "/customers": { title: "Customers", intro: "Manage your customer database" },
   "/products": { title: "Products", intro: "Manage your product catalog" },
-  "/reports": { title: "Reports", intro: "View analytics and export reports" },
   "/settings": { title: "Profiles", intro: "Manage your seller profiles" },
   "/settings/customize": {
     title: "Customize Invoice",
@@ -59,7 +58,7 @@ export function PageHeader({ actions, className }: PageHeaderProps) {
           <p className="text-sm text-muted-foreground">{page.intro}</p>
         </div>
       )}
-      {actions && <div className="ml-auto shrink-0">{actions}</div>}
+      {actions && <div className="ml-auto flex shrink-0 gap-2">{actions}</div>}
     </header>
   );
 }

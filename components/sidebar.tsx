@@ -10,7 +10,6 @@ import {
   FileText,
   Users,
   Package,
-  BarChart3,
   Settings,
   Receipt,
   ScanLine,
@@ -47,7 +46,6 @@ const navigation = [
     items: [
       { name: "Customers", href: "/customers", icon: Users },
       { name: "Products", href: "/products", icon: Package },
-      { name: "Reports", href: "/reports", icon: BarChart3 },
     ],
   },
   {

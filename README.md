@@ -6,9 +6,8 @@ A complete AI-powered invoice management system built with Next.js, TypeScript, 
 
 - 🤖 AI-powered invoice generation and auto-fill
 - 📄 OCR-based invoice reading
-- 📊 Dashboard with analytics and GST summaries
+- 📊 Dashboard with sales and GST summaries, and PDF export
 - 👥 Customer and product management
-- 📈 Reports and exports
 - 🔐 Secure authentication with NextAuth
 
 ## Tech Stack
@@ -48,7 +47,6 @@ npm run dev
   /invoice      # Invoice pages
   /products     # Products page
   /customers    # Customers page
-  /reports      # Reports page
   /settings     # Settings page
   /login        # Login page
   /register     # Register page

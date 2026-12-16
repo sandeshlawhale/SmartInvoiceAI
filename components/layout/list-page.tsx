@@ -9,13 +9,23 @@ export function PageAction({
   label,
   icon: Icon = Plus,
   onClick,
+  variant,
+  disabled,
 }: {
   label: string;
   icon?: React.ElementType;
   onClick: () => void;
+  variant?: "outline";
+  disabled?: boolean;
 }) {
   return (
-    <Button onClick={onClick} aria-label={label} className="max-sm:w-11 max-sm:px-0">
+    <Button
+      onClick={onClick}
+      variant={variant}
+      disabled={disabled}
+      aria-label={label}
+      className="max-sm:w-11 max-sm:px-0"
+    >
       <Icon className="h-4 w-4" />
       <span className="max-sm:hidden">{label}</span>
     </Button>

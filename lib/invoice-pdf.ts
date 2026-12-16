@@ -1,5 +1,5 @@
 import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
+import { drawElement } from "@/lib/draw-element";
 import { SHEET_WIDTH_MM } from "@/lib/invoice-design";
 
 const BREAK_MARGIN_MM = 6;
@@ -36,22 +36,12 @@ export async function createInvoicePdf(sheet: HTMLElement): Promise<jsPDF> {
   host.appendChild(copy);
   document.body.appendChild(host);
 
-  // html2canvas finds the text baseline with a temporary inline <img> in the
-  // body. Tailwind makes images display:block, which pushes all text down.
-  const baselineFix = document.createElement("style");
-  baselineFix.textContent = "body > div > img { display: inline !important; }";
-  document.head.appendChild(baselineFix);
-
   try {
     await Promise.all(
       Array.from(copy.querySelectorAll("img")).map((img) => img.decode().catch(() => undefined))
     );
 
-    const canvas = await html2canvas(copy, {
-      scale: paper.resolution,
-      useCORS: true,
-      logging: false,
-    });
+    const canvas = await drawElement(copy, { scale: paper.resolution });
     const bounds = copy.getBoundingClientRect();
     const scale = canvas.width / bounds.width;
     const blocks = Array.from(copy.querySelectorAll("tr, [data-pdf-keep]")).map((el) => {
@@ -111,6 +101,5 @@ export async function createInvoicePdf(sheet: HTMLElement): Promise<jsPDF> {
     return pdf;
   } finally {
     host.remove();
-    baselineFix.remove();
   }
 }

@@ -1,8 +1,6 @@
 "use client";
 
 import {
-  Bar,
-  BarChart,
   CartesianGrid,
   Line,
   LineChart,
@@ -14,7 +12,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Currency } from "@/lib/currency";
-import { cn, formatCurrency } from "@/lib/utils";
+import { formatCurrency } from "@/lib/utils";
 
 interface StatGridProps {
   stats: { label: string; value: React.ReactNode; icon: React.ElementType }[];
@@ -25,12 +23,7 @@ export function StatGrid({ stats }: StatGridProps) {
   return (
     <Card className="overflow-hidden">
       {/* The 1px gaps show the border colour, which draws the dividing lines */}
-      <dl
-        className={cn(
-          "grid gap-px bg-border",
-          stats.length === 3 ? "sm:grid-cols-3" : "grid-cols-2 xl:grid-cols-4"
-        )}
-      >
+      <dl className="grid grid-cols-2 gap-px bg-border xl:grid-cols-4">
         {stats.map(({ label, value, icon: Icon }) => (
           <div key={label} className="min-w-0 bg-card px-4 py-4 sm:px-5">
             <dt className="flex items-center justify-between gap-2 text-[13px] font-medium text-muted-foreground">
@@ -91,13 +84,10 @@ const tick = { fontSize: 12, fill: "hsl(var(--muted-foreground))" };
 interface SalesChartProps {
   title: string;
   data: { month: string; total: number }[];
-  type: "line" | "bar";
   currency?: Currency;
 }
 
-export function SalesChart({ title, data, type, currency = "INR" }: SalesChartProps) {
-  const isLine = type === "line";
-  const Chart = isLine ? LineChart : BarChart;
+export function SalesChart({ title, data, currency = "INR" }: SalesChartProps) {
   return (
     <Card>
       <CardHeader className="flex-row items-center justify-between space-y-0">
@@ -106,14 +96,14 @@ export function SalesChart({ title, data, type, currency = "INR" }: SalesChartPr
       </CardHeader>
       <CardContent>
         <ResponsiveContainer width="100%" height={260}>
-          <Chart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+          <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
             <XAxis
               dataKey="month"
               tickLine={false}
               axisLine={false}
               tickMargin={8}
-              padding={isLine ? { left: 24, right: 24 } : undefined}
+              padding={{ left: 24, right: 24 }}
               tick={tick}
             />
             <YAxis
@@ -125,7 +115,7 @@ export function SalesChart({ title, data, type, currency = "INR" }: SalesChartPr
             />
             <Tooltip
               isAnimationActive={false}
-              cursor={isLine ? { stroke: "hsl(var(--input))" } : { fill: "hsl(var(--muted))" }}
+              cursor={{ stroke: "hsl(var(--input))" }}
               content={({ active, payload, label }) =>
                 active && payload?.length ? (
                   <div className="rounded-lg border bg-popover px-3 py-2 text-xs shadow-lg">
@@ -137,28 +127,17 @@ export function SalesChart({ title, data, type, currency = "INR" }: SalesChartPr
                 ) : null
               }
             />
-            {isLine ? (
-              <Line
-                dataKey="total"
-                name="Sales"
-                type="linear"
-                stroke="hsl(var(--primary))"
-                strokeWidth={2}
-                dot={{ r: 5, fill: "hsl(var(--primary))", stroke: "hsl(var(--card))", strokeWidth: 2 }}
-                activeDot={{ r: 6 }}
-                isAnimationActive={false}
-              />
-            ) : (
-              <Bar
-                dataKey="total"
-                name="Sales"
-                fill="hsl(var(--primary))"
-                radius={[4, 4, 0, 0]}
-                maxBarSize={40}
-                isAnimationActive={false}
-              />
-            )}
-          </Chart>
+            <Line
+              dataKey="total"
+              name="Sales"
+              type="linear"
+              stroke="hsl(var(--primary))"
+              strokeWidth={2}
+              dot={{ r: 5, fill: "hsl(var(--primary))", stroke: "hsl(var(--card))", strokeWidth: 2 }}
+              activeDot={{ r: 6 }}
+              isAnimationActive={false}
+            />
+          </LineChart>
         </ResponsiveContainer>
       </CardContent>
     </Card>
