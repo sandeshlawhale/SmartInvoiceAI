@@ -13,6 +13,7 @@ import {
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { Currency } from "@/lib/currency";
 import { cn, formatCurrency } from "@/lib/utils";
 
 interface StatGridProps {
@@ -66,8 +67,24 @@ export function SummaryCard({ title, rows }: { title: string; rows: [string, str
   );
 }
 
-const shortRupees = (value: number) =>
-  value >= 1000 ? `₹${Number((value / 1000).toFixed(1))}k` : `₹${value}`;
+/** Says that the sums contain invoices in another currency. */
+export function ConvertedNote({ count = 0, currency }: { count?: number; currency?: Currency }) {
+  if (count === 0) return null;
+  const [own, other] = currency === "USD" ? ["dollars", "rupee"] : ["rupees", "dollar"];
+  return (
+    <p className="text-[13px] text-muted-foreground">
+      Totals are in {own}. {count} {other} {count === 1 ? "invoice is" : "invoices are"} converted at the
+      exchange rate saved with {count === 1 ? "it" : "them"}.
+    </p>
+  );
+}
+
+const shortMoney = (currency: Currency) => (value: number) => {
+  const symbol = currency === "USD" ? "$" : "₹";
+  return value >= 1000
+    ? `${symbol}${Number((value / 1000).toFixed(1))}k`
+    : `${symbol}${Number(value.toFixed(2))}`;
+};
 
 const tick = { fontSize: 12, fill: "hsl(var(--muted-foreground))" };
 
@@ -75,9 +92,10 @@ interface SalesChartProps {
   title: string;
   data: { month: string; total: number }[];
   type: "line" | "bar";
+  currency?: Currency;
 }
 
-export function SalesChart({ title, data, type }: SalesChartProps) {
+export function SalesChart({ title, data, type, currency = "INR" }: SalesChartProps) {
   const isLine = type === "line";
   const Chart = isLine ? LineChart : BarChart;
   return (
@@ -102,7 +120,7 @@ export function SalesChart({ title, data, type }: SalesChartProps) {
               width={56}
               tickLine={false}
               axisLine={false}
-              tickFormatter={shortRupees}
+              tickFormatter={shortMoney(currency)}
               tick={tick}
             />
             <Tooltip
@@ -112,7 +130,7 @@ export function SalesChart({ title, data, type }: SalesChartProps) {
                 active && payload?.length ? (
                   <div className="rounded-lg border bg-popover px-3 py-2 text-xs shadow-lg">
                     <p className="text-sm font-semibold tabular-nums">
-                      {formatCurrency(Number(payload[0].value))}
+                      {formatCurrency(Number(payload[0].value), currency)}
                     </p>
                     <p className="text-muted-foreground">Sales, {label}</p>
                   </div>

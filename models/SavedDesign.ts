@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
+import { defineModel } from "@/lib/define-model";
 import type { InvoiceDesign } from "@/lib/invoice-design";
 
 /**
@@ -19,7 +20,6 @@ const SavedDesignSchema: Schema = new Schema({
 
 SavedDesignSchema.index({ userId: 1, hash: 1 }, { unique: true });
 
-const SavedDesign: Model<ISavedDesign> =
-  mongoose.models.SavedDesign || mongoose.model<ISavedDesign>("SavedDesign", SavedDesignSchema);
+const SavedDesign = defineModel<Model<ISavedDesign>>("SavedDesign", SavedDesignSchema);
 
 export default SavedDesign;

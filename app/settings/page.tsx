@@ -12,6 +12,8 @@ import {
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IconAction } from "@/components/ui/icon-action";
 import { Button } from "@/components/ui/button";
+import { CurrencySelect } from "@/components/forms/currency-select";
+import { CURRENCY_LABELS, toCurrency, type Currency } from "@/lib/currency";
 import { SellerDialog } from "@/components/sellers/seller-dialog";
 import { useModalStore } from "@/store/useModalStore";
 import {
@@ -111,6 +113,24 @@ export default function SettingsPage() {
     }
   };
 
+  const handleCurrency = async (seller: Seller, currency: Currency) => {
+    try {
+      const response = await fetch(`/api/sellers/${seller._id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...seller, currency }),
+      });
+      if (!response.ok) throw new Error("Failed to update currency");
+      toast({
+        title: "Success",
+        description: `New invoices from ${seller.businessName} start in ${CURRENCY_LABELS[currency]}`,
+      });
+      fetchSellers();
+    } catch {
+      toast({ title: "Error", description: "Failed to update the currency", variant: "destructive" });
+    }
+  };
+
   if (loading) {
     return (
       <DashboardLayout>
@@ -134,6 +154,7 @@ export default function SettingsPage() {
                 <TableHead>GSTIN</TableHead>
                 <TableHead>Phone</TableHead>
                 <TableHead>Email</TableHead>
+                <TableHead>Currency</TableHead>
                 <TableHead>Default</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -148,6 +169,14 @@ export default function SettingsPage() {
                     <TableCell>{seller.gstin || "-"}</TableCell>
                     <TableCell>{seller.phone || "-"}</TableCell>
                     <TableCell>{seller.email || "-"}</TableCell>
+                    <TableCell>
+                      <CurrencySelect
+                        label={`Currency of ${seller.businessName}`}
+                        value={toCurrency(seller.currency)}
+                        onChange={(currency) => handleCurrency(seller, currency)}
+                        className="w-[168px]"
+                      />
+                    </TableCell>
                     <TableCell>
                       {seller.isDefault ? (
                         <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-info-bg px-2.5 text-xs font-medium text-info">
@@ -199,7 +228,7 @@ export default function SettingsPage() {
                   </TableRow>
                 ))
               ) : (
-                <EmptyRow colSpan={6} title="No profiles found">
+                <EmptyRow colSpan={7} title="No profiles found">
                   Create your first profile.
                 </EmptyRow>
               )}

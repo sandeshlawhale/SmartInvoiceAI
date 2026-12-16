@@ -3,6 +3,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import Invoice, { type IInvoice } from "@/models/Invoice";
+import { toCurrency } from "@/lib/currency";
+import { formatCurrency } from "@/lib/utils";
 import { PAYMENT_METHODS, getPaymentState, statusFromPayments } from "@/lib/payments";
 import type { Payment } from "@/types";
 
@@ -42,7 +44,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     if (!(amount > 0)) return fail("Enter the amount you received");
     const { balance } = getPaymentState(invoice);
     if (balance === 0) return fail("This invoice is already paid in full");
-    if (amount > balance) return fail(`Only ₹${balance} is left to pay on this invoice`);
+    if (amount > balance) return fail(`Only ${formatCurrency(balance, toCurrency(invoice.currency))} is left to pay on this invoice`);
 
     const date = new Date(body.date);
     if (!body.date || isNaN(date.getTime())) return fail("Enter the date of the payment");

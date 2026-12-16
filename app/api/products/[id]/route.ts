@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import Product from "@/models/Product";
+import { toCurrency } from "@/lib/currency";
 import { cleanDuration, productIncludes } from "@/lib/service-period";
 import { isProductNameTaken } from "@/lib/sync-products";
 
@@ -51,12 +52,13 @@ export async function PUT(
     }
 
     const body = await request.json();
-    const { name, price, gst, hsnCode, category, includes, type, description, unit, duration } = body;
+    const { name, price, currency, gst, hsnCode, category, includes, type, description, unit, duration } = body;
 
     // Only update the fields that were sent
     const updates: Record<string, unknown> = {};
     if (name !== undefined) updates.name = name;
     if (price !== undefined) updates.price = Number(price);
+    if (currency !== undefined) updates.currency = toCurrency(currency);
     if (gst !== undefined) updates.gst = Number(gst);
     if (hsnCode !== undefined) updates.hsnCode = hsnCode;
     if (category !== undefined) updates.category = category;

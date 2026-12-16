@@ -21,7 +21,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatCurrency } from "@/lib/utils";
+import { formatPrice } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { Edit, Trash2 } from "lucide-react";
 import { cleanIncludes, formatDuration, parseDuration } from "@/lib/service-period";
@@ -141,7 +141,7 @@ export default function ProductsPage() {
                       )}
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-right tabular-nums">
-                      {formatCurrency(product.price)}
+                      {formatPrice(product.price, product.currency)}
                       {product.unit && (
                         <span className="text-muted-foreground"> / {product.unit}</span>
                       )}

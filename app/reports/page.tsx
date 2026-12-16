@@ -3,14 +3,19 @@
 import { useState, useEffect, useRef } from "react";
 import { DashboardLayout } from "@/components/layout/dashboard-layout";
 import { PageAction, PageIntro } from "@/components/layout/list-page";
-import { SalesChart, StatGrid, StatsSkeleton, SummaryCard } from "@/components/dashboard/stats";
+import { ConvertedNote, SalesChart, StatGrid, StatsSkeleton, SummaryCard } from "@/components/dashboard/stats";
+import type { Currency } from "@/lib/currency";
 import { formatCurrency } from "@/lib/utils";
-import { Download, FileText, IndianRupee, TrendingUp } from "lucide-react";
+import { Download, FileText, Banknote, TrendingUp } from "lucide-react";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 import { useToast } from "@/hooks/use-toast";
 
 interface DashboardStats {
+  /** The default profile's currency; all sums are in it */
+  currency: Currency;
+  /** Invoices in the other currency, converted for the sums */
+  convertedInvoices: number;
   monthlyChartData: { month: string; total: number }[];
   gstSummary: {
     totalSales: number;
@@ -90,6 +95,7 @@ export default function ReportsPage() {
   }
 
   const gst = stats?.gstSummary;
+  const money = (value: number) => formatCurrency(value, stats?.currency);
 
   return (
     <DashboardLayout
@@ -103,17 +109,18 @@ export default function ReportsPage() {
         <StatGrid
           stats={[
             { label: "Total Invoices", value: stats?.totalInvoices || 0, icon: FileText },
-            { label: "Total Received", value: formatCurrency(stats?.totalSales || 0), icon: IndianRupee },
-            { label: "Monthly Sales", value: formatCurrency(stats?.monthlySales || 0), icon: TrendingUp },
+            { label: "Total Received", value: money(stats?.totalSales || 0), icon: Banknote },
+            { label: "Monthly Sales", value: money(stats?.monthlySales || 0), icon: TrendingUp },
           ]}
         />
+        <ConvertedNote count={stats?.convertedInvoices} currency={stats?.currency} />
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]">
-          <SalesChart title="Monthly Sales" data={stats?.monthlyChartData || []} type="bar" />
+          <SalesChart title="Monthly Sales" data={stats?.monthlyChartData || []} currency={stats?.currency} type="bar" />
           <SummaryCard
             title="GST Summary"
             rows={[
-              ["Total Sales", formatCurrency(gst?.totalSales || 0)],
-              ["Total GST Collected", formatCurrency(gst?.totalGst || 0)],
+              ["Total Sales", money(gst?.totalSales || 0)],
+              ["Total GST Collected", money(gst?.totalGst || 0)],
               [
                 "GST Percentage",
                 `${gst?.totalSales ? ((gst.totalGst / gst.totalSales) * 100).toFixed(2) : 0}%`,

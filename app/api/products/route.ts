@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import Product from "@/models/Product";
+import { toCurrency } from "@/lib/currency";
 import { cleanDuration, productIncludes } from "@/lib/service-period";
 import { isProductNameTaken } from "@/lib/sync-products";
 
@@ -49,7 +50,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { name, price, gst, hsnCode, category, includes, type, description, unit, duration } = body;
+    const { name, price, currency, gst, hsnCode, category, includes, type, description, unit, duration } = body;
 
     if (!name?.trim() || price === undefined || gst === undefined) {
       return NextResponse.json(
@@ -71,6 +72,7 @@ export async function POST(request: NextRequest) {
       userId: session.user.id,
       name,
       price: Number(price),
+      currency: toCurrency(currency),
       gst: Number(gst),
       hsnCode,
       category,

@@ -1,4 +1,6 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
+import { CURRENCIES, DEFAULT_CURRENCY, type Currency } from "@/lib/currency";
+import { defineModel } from "@/lib/define-model";
 import { DurationSchema } from "@/models/Product";
 import { PAYMENT_METHODS } from "@/lib/payments";
 import type { Duration, IncludedEntry, Payment, PaymentPart } from "@/types";
@@ -61,6 +63,8 @@ export interface IInvoice extends Document {
   invoiceDate: Date;
   dueDate?: Date;
   status: "draft" | "sent" | "partial" | "paid" | "overdue" | "cancelled";
+  currency?: Currency;
+  exchangeRate?: number;
   paymentPlan: PaymentPart[];
   payments: Payment[];
   notes?: string;
@@ -260,6 +264,16 @@ const InvoiceSchema: Schema = new Schema(
       enum: ["draft", "sent", "partial", "paid", "overdue", "cancelled"],
       default: "draft",
     },
+    currency: {
+      type: String,
+      enum: CURRENCIES,
+      default: DEFAULT_CURRENCY,
+    },
+    // Rupees for one dollar, from when the currency was chosen
+    exchangeRate: {
+      type: Number,
+      min: 0,
+    },
     // Empty when everything is paid at once
     paymentPlan: {
       type: [PaymentPartSchema],
@@ -309,14 +323,7 @@ const InvoiceSchema: Schema = new Schema(
 InvoiceSchema.index({ userId: 1, sellerId: 1, invoiceNumber: 1 }, { unique: true });
 InvoiceSchema.index({ userId: 1, invoiceDate: -1 });
 
-// The dev server keeps models in memory when files change. An old one would
-// silently drop new fields, so it is replaced with the current one.
-if (process.env.NODE_ENV === "development" && mongoose.models.Invoice) {
-  mongoose.deleteModel("Invoice");
-}
-
-const Invoice: Model<IInvoice> =
-  mongoose.models.Invoice || mongoose.model<IInvoice>("Invoice", InvoiceSchema);
+const Invoice = defineModel<Model<IInvoice>>("Invoice", InvoiceSchema);
 
 export default Invoice;
 

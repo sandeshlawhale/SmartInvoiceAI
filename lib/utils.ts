@@ -1,16 +1,22 @@
 import { type ClassValue, clsx } from "clsx"
 import { twMerge } from "tailwind-merge"
+import type { Currency } from "@/lib/currency"
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-export function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat("en-IN", {
+/** 2500 as "₹2,500.00" or "$2,500.00". Lakhs and crores are only used for rupees. */
+export function formatCurrency(amount: number, currency: Currency = "INR", maxDigits = 2): string {
+  return new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
     style: "currency",
-    currency: "INR",
+    currency,
+    maximumFractionDigits: maxDigits,
   }).format(amount)
 }
+
+/** The price of one unit. Small converted prices have up to four decimals. */
+export const formatPrice = (price: number, currency?: Currency) => formatCurrency(price, currency, 4)
 
 export function formatDate(date: Date | string): string {
   return new Intl.DateTimeFormat("en-IN", {

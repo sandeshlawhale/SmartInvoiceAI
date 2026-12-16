@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
+import { defineModel } from "@/lib/define-model";
 
 export interface IEmailSettings extends Document {
   userId: mongoose.Types.ObjectId;
@@ -64,8 +65,6 @@ Best regards,
 
 EmailSettingsSchema.index({ userId: 1 });
 
-const EmailSettings: Model<IEmailSettings> =
-  mongoose.models.EmailSettings ||
-  mongoose.model<IEmailSettings>("EmailSettings", EmailSettingsSchema);
+const EmailSettings = defineModel<Model<IEmailSettings>>("EmailSettings", EmailSettingsSchema);
 
 export default EmailSettings;

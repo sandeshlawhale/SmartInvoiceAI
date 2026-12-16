@@ -8,6 +8,8 @@ import Seller from "@/models/Seller";
 import { formatPhoneNumber } from "@/lib/utils";
 import { calculateInvoiceTotals } from "@/lib/invoice-totals";
 import { InvoiceItemInput, prepareItems, toSellerDetails } from "@/lib/invoice-input";
+import { isRate, toCurrency } from "@/lib/currency";
+import { getExchangeRate } from "@/lib/exchange-rate";
 import { resolveGst } from "@/lib/gst";
 import { paymentPlanError, preparePaymentPlan, statusFromPayments } from "@/lib/payments";
 import type { Invoice as InvoiceData, PaymentPart } from "@/types";
@@ -34,6 +36,8 @@ interface InvoiceRequestBody {
   invoiceDate?: string;
   dueDate?: string;
   status?: InvoiceData["status"];
+  currency?: string;
+  exchangeRate?: number;
   paymentPlan?: PaymentPart[];
   notes?: string;
   customField?: string;
@@ -136,6 +140,11 @@ export async function POST(request: NextRequest) {
       tax
     );
 
+    const currency = toCurrency(body.currency);
+    // Kept with the invoice, so the dashboard can add up both currencies
+    let exchangeRate = isRate(body.exchangeRate) ? body.exchangeRate : undefined;
+    if (!exchangeRate && currency !== "INR") exchangeRate = (await getExchangeRate())?.usdToInr;
+
     const invoiceData = {
       userId,
       customerId: body.customerId || undefined,
@@ -151,6 +160,8 @@ export async function POST(request: NextRequest) {
       invoiceDate: body.invoiceDate || undefined,
       dueDate: body.dueDate || undefined,
       status: statusFromPayments(body.status || "draft", grandTotal),
+      currency,
+      exchangeRate,
       paymentPlan,
       notes: body.notes,
       customField: body.customField,
@@ -196,7 +207,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const newProducts = await addMissingProducts(userId, items);
+    const newProducts = await addMissingProducts(userId, items, currency);
 
     return NextResponse.json({ ...invoice.toObject(), newProducts }, { status: 201 });
   } catch (error: unknown) {

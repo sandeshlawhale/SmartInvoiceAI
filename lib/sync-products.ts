@@ -1,6 +1,7 @@
 import Product from "@/models/Product";
 import { normalizeName } from "@/lib/product-utils";
 import { productIncludes } from "@/lib/service-period";
+import type { Currency } from "@/lib/currency";
 import type { Duration, IncludedEntry } from "@/types";
 
 interface SyncItem {
@@ -32,7 +33,11 @@ export async function isProductNameTaken(
  * names that were added. Existing products are never changed. A failure here is
  * logged, not thrown, because the invoice itself is already saved.
  */
-export async function addMissingProducts(userId: string, items: SyncItem[]): Promise<string[]> {
+export async function addMissingProducts(
+  userId: string,
+  items: SyncItem[],
+  currency?: Currency
+): Promise<string[]> {
   try {
     const existing = await Product.find({ userId }).select("name");
     const known = new Set(existing.map((product) => normalizeName(product.name)));
@@ -50,6 +55,7 @@ export async function addMissingProducts(userId: string, items: SyncItem[]): Pro
         userId,
         name: item.name.trim().replace(/\s+/g, " "),
         price: item.price,
+        currency,
         gst: item.gst,
         hsnCode: item.hsnCode || undefined,
         // Codes for services (SAC) start with 99

@@ -1,3 +1,5 @@
+import type { Currency } from "@/lib/currency";
+
 export interface Customer {
   _id?: string;
   userId: string;
@@ -37,6 +39,7 @@ export interface Product {
   userId: string;
   name: string;
   price: number;
+  currency?: Currency;
   gst: number;
   hsnCode?: string;
   type?: "product" | "service";
@@ -56,6 +59,8 @@ export interface InvoiceItem {
   quantity: number;
   unit?: string;
   price: number;
+  /** Only while editing: see convertItems */
+  priceBefore?: { currency: Currency; price: number; converted: number };
   gst: number;
   total: number;
   hsnCode?: string;
@@ -122,6 +127,9 @@ export interface Invoice {
   invoiceDate: string | Date;
   dueDate?: string | Date;
   status: "draft" | "sent" | "partial" | "paid" | "overdue" | "cancelled";
+  currency?: Currency;
+  /** Rupees for one dollar, from when the currency was chosen */
+  exchangeRate?: number;
   /** Empty: everything is paid at once */
   paymentPlan?: PaymentPart[];
   payments?: Payment[];
@@ -175,6 +183,8 @@ export interface Seller {
   bankName?: string;
   accountNumber?: string;
   ifscCode?: string;
+  /** New invoices from this seller start in it */
+  currency?: Currency;
   isDefault?: boolean;
   customField?: string;
   createdAt?: string;

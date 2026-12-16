@@ -1,4 +1,6 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
+import { CURRENCIES, DEFAULT_CURRENCY, type Currency } from "@/lib/currency";
+import { defineModel } from "@/lib/define-model";
 
 export interface ISeller extends Document {
   userId: mongoose.Types.ObjectId;
@@ -17,6 +19,7 @@ export interface ISeller extends Document {
   bankName?: string;
   accountNumber?: string;
   ifscCode?: string;
+  currency?: Currency;
   isDefault?: boolean;
   customField?: string;
   createdAt: Date;
@@ -94,6 +97,12 @@ const SellerSchema: Schema = new Schema(
       trim: true,
       uppercase: true,
     },
+    // New invoices from this seller start in it
+    currency: {
+      type: String,
+      enum: CURRENCIES,
+      default: DEFAULT_CURRENCY,
+    },
     isDefault: {
       type: Boolean,
       default: false,
@@ -111,8 +120,7 @@ const SellerSchema: Schema = new Schema(
 SellerSchema.index({ userId: 1 });
 SellerSchema.index({ userId: 1, isDefault: 1 });
 
-const Seller: Model<ISeller> =
-  mongoose.models.Seller || mongoose.model<ISeller>("Seller", SellerSchema);
+const Seller = defineModel<Model<ISeller>>("Seller", SellerSchema);
 
 export default Seller;
 

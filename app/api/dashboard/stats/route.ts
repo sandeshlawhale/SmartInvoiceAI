@@ -3,6 +3,9 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import Invoice from "@/models/Invoice";
+import Seller from "@/models/Seller";
+import { toCurrency } from "@/lib/currency";
+import { getExchangeRate } from "@/lib/exchange-rate";
 import mongoose from "mongoose";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +26,23 @@ export async function GET() {
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
     const startOfYear = new Date(now.getFullYear(), 0, 1);
 
+    // Everything is added up in the currency of the default profile. Invoices in
+    // the other currency are converted at the rate they were saved with.
+    const seller = await Seller.findOne({ userId }).sort({ isDefault: -1, createdAt: -1 });
+    const currency = toCurrency(seller?.currency);
+    const isOther =
+      currency === "INR" ? { currency: "USD" } : { currency: { $ne: "USD" } };
+    const convertedInvoices = await Invoice.countDocuments({ userId, ...isOther });
+    const needsRate = await Invoice.exists({ userId, ...isOther, exchangeRate: null });
+    const currentRate = needsRate ? (await getExchangeRate())?.usdToInr ?? null : null;
+    const inCurrency = (amount: unknown) => {
+      const rate = { $ifNull: ["$exchangeRate", currentRate] };
+      const isSame = { $eq: [{ $ifNull: ["$currency", "INR"] }, currency] };
+      return {
+        $cond: [isSame, amount, { [currency === "INR" ? "$multiply" : "$divide"]: [amount, rate] }],
+      };
+    };
+
     // Total invoices
     const totalInvoices = await Invoice.countDocuments({
       userId: session.user.id,
@@ -42,7 +62,9 @@ export async function GET() {
           _id: null,
           total: {
             $sum: {
-              $cond: [{ $eq: ["$status", "paid"] }, "$grandTotal", { $sum: "$payments.amount" }],
+              ...inCurrency({
+                $cond: [{ $eq: ["$status", "paid"] }, "$grandTotal", { $sum: "$payments.amount" }],
+              }),
             },
           },
         },
@@ -61,7 +83,7 @@ export async function GET() {
       {
         $group: {
           _id: null,
-          total: { $sum: "$grandTotal" },
+          total: { $sum: inCurrency("$grandTotal") },
         },
       },
     ]);
@@ -78,8 +100,8 @@ export async function GET() {
       {
         $group: {
           _id: null,
-          totalGst: { $sum: "$totalGst" },
-          totalSales: { $sum: "$grandTotal" },
+          totalGst: { $sum: inCurrency("$totalGst") },
+          totalSales: { $sum: inCurrency("$grandTotal") },
         },
       },
     ]);
@@ -100,7 +122,7 @@ export async function GET() {
         {
           $group: {
             _id: null,
-            total: { $sum: "$grandTotal" },
+            total: { $sum: inCurrency("$grandTotal") },
           },
         },
       ]);
@@ -115,10 +137,12 @@ export async function GET() {
     const lastInvoices = await Invoice.find({ userId: session.user.id })
       .sort({ invoiceDate: -1 })
       .limit(5)
-      .select("invoiceNumber customerName grandTotal status invoiceDate");
+      .select("invoiceNumber customerName grandTotal currency status invoiceDate");
 
     return NextResponse.json(
       {
+        currency,
+        convertedInvoices,
         totalInvoices,
         totalSales,
         monthlySales,

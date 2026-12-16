@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { PAYMENT_METHODS, getPaymentState } from "@/lib/payments";
+import { toCurrency } from "@/lib/currency";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import type { Invoice, Payment } from "@/types";
 
@@ -54,12 +55,14 @@ export function PaymentDialog({ invoice, onClose, onSaved }: PaymentDialogProps)
     if (!invoice) return;
     setAmount(String(getPaymentState(invoice).dueNow || ""));
     setDate(today());
+    setMethod(toCurrency(invoice.currency) === "INR" ? "UPI" : "Bank transfer");
   }, [invoice]);
 
   if (!invoice) return null;
 
   const { received, balance, parts, current, isPaid } = getPaymentState(invoice);
   const payments = invoice.payments || [];
+  const money = (value: number) => formatCurrency(value, toCurrency(invoice.currency));
   const tooMuch = Number(amount) > balance;
 
   const send = async (url: string, options: RequestInit, done: string) => {
@@ -92,7 +95,7 @@ export function PaymentDialog({ invoice, onClose, onSaved }: PaymentDialogProps)
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ amount: Number(amount), date, method }),
       },
-      `${formatCurrency(Number(amount))} recorded for ${invoice.invoiceNumber}`
+      `${money(Number(amount))} recorded for ${invoice.invoiceNumber}`
     );
     if (saved) onClose();
   };
@@ -135,7 +138,7 @@ export function PaymentDialog({ invoice, onClose, onSaved }: PaymentDialogProps)
             ].map(([label, value]) => (
               <div key={label}>
                 <dt className="text-muted-foreground">{label}</dt>
-                <dd className="font-semibold">{formatCurrency(value as number)}</dd>
+                <dd className="font-semibold">{money(value as number)}</dd>
               </div>
             ))}
           </dl>
@@ -145,7 +148,7 @@ export function PaymentDialog({ invoice, onClose, onSaved }: PaymentDialogProps)
               {payments.map((payment) => (
                 <li key={payment._id} className="flex items-center justify-between gap-3 py-1.5 text-[13px]">
                   <span>
-                    <span className="font-medium tabular-nums">{formatCurrency(payment.amount)}</span>
+                    <span className="font-medium tabular-nums">{money(payment.amount)}</span>
                     <span className="text-muted-foreground">
                       {" "}
                       on {formatDate(payment.date)}
@@ -154,7 +157,7 @@ export function PaymentDialog({ invoice, onClose, onSaved }: PaymentDialogProps)
                   </span>
                   <IconAction
                     icon={Trash2}
-                    label={`Remove payment of ${formatCurrency(payment.amount)}`}
+                    label={`Remove payment of ${money(payment.amount)}`}
                     danger
                     onClick={() => setRemoving(payment)}
                   />
@@ -190,7 +193,7 @@ export function PaymentDialog({ invoice, onClose, onSaved }: PaymentDialogProps)
                   className={tooMuch ? "text-xs text-bad" : "text-xs text-muted-foreground"}
                 >
                   {tooMuch
-                    ? `Only ${formatCurrency(balance)} is left to pay.`
+                    ? `Only ${money(balance)} is left to pay.`
                     : current >= 0
                       ? `For: ${parts[current].label} (${parts[current].percent}%)`
                       : "Change it if you received less."}
@@ -246,7 +249,7 @@ export function PaymentDialog({ invoice, onClose, onSaved }: PaymentDialogProps)
         onClose={() => setRemoving(null)}
         onConfirm={handleRemove}
         title="Remove this payment?"
-        description={`${removing ? formatCurrency(removing.amount) : ""} will count as not received, and the invoice will ask for it again.`}
+        description={`${removing ? money(removing.amount) : ""} will count as not received, and the invoice will ask for it again.`}
         confirmLabel="Remove"
       />
     </>

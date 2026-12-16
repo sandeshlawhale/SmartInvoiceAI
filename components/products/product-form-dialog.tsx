@@ -11,10 +11,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { CurrencySelect } from "@/components/forms/currency-select";
 import { DurationInput } from "@/components/forms/duration-input";
 import { TextField } from "@/components/forms/text-field";
 import { IncludedItems } from "@/components/invoice/included-items";
 import { useToast } from "@/hooks/use-toast";
+import { toCurrency } from "@/lib/currency";
 import { UNITS } from "@/lib/product-utils";
 import { cleanDuration, parseDuration, productIncludes } from "@/lib/service-period";
 import type { Duration, IncludedEntry, Product } from "@/types";
@@ -66,6 +68,8 @@ function ProductForm({
     name: start.name || "",
     description: start.description || "",
     price: start.price ? String(start.price) : product ? "0" : "",
+    // New products start in the currency used last
+    currency: toCurrency(start.currency || (!product && products[0]?.currency)),
     unit: start.unit || "",
     gst: start.gst ? String(start.gst) : "",
     hsnCode: start.hsnCode || "",
@@ -170,6 +174,18 @@ function ProductForm({
             onChange={set("price")}
             hint="Before GST"
           />
+          <div className="space-y-2">
+            <Label htmlFor="product-currency">Price is in</Label>
+            <CurrencySelect
+              id="product-currency"
+              value={toCurrency(form.currency)}
+              onChange={set("currency")}
+              describedBy="product-currency-hint"
+            />
+            <p id="product-currency-hint" className="text-xs text-muted-foreground">
+              Converted on invoices in the other currency
+            </p>
+          </div>
           <TextField
             label="Unit"
             value={form.unit}

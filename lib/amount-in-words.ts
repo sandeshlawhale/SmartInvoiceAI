@@ -1,3 +1,5 @@
+import type { Currency } from "@/lib/currency";
+
 const ONES = [
   "", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten",
   "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen",
@@ -26,11 +28,29 @@ function numberInWords(n: number): string {
   return parts.join(" ");
 }
 
+/** A whole number with millions and billions, as used for dollars. */
+function numberInWesternWords(n: number): string {
+  const parts: string[] = [];
+  for (const [size, name] of [[1e9, "Billion"], [1e6, "Million"], [1e3, "Thousand"]] as const) {
+    const count = Math.floor(n / size) % 1000;
+    if (count > 0) parts.push(`${numberInWords(count)} ${name}`);
+  }
+  const rest = n % 1000;
+  if (rest > 0) parts.push(`${parts.length > 0 && rest < 100 ? "and " : ""}${numberInWords(rest)}`);
+  return parts.join(" ");
+}
+
+const NAMES = {
+  INR: { one: "Rupee", many: "Rupees", cents: "Paise", words: numberInWords },
+  USD: { one: "US Dollar", many: "US Dollars", cents: "Cents", words: numberInWesternWords },
+};
+
 /** "Rupees Fifty-Eight Thousand One Hundred and Five and Fifty Paise Only" */
-export function amountInWords(amount: number): string {
+export function amountInWords(amount: number, currency: Currency = "INR"): string {
+  const { one, many, cents, words: inWords } = NAMES[currency];
   const totalPaise = Math.round(Math.max(0, amount) * 100);
-  const rupees = Math.floor(totalPaise / 100);
+  const whole = Math.floor(totalPaise / 100);
   const paise = totalPaise % 100;
-  const words = `${rupees === 1 ? "Rupee" : "Rupees"} ${numberInWords(rupees) || "Zero"}`;
-  return paise > 0 ? `${words} and ${belowHundred(paise)} Paise Only` : `${words} Only`;
+  const words = `${whole === 1 ? one : many} ${inWords(whole) || "Zero"}`;
+  return paise > 0 ? `${words} and ${belowHundred(paise)} ${cents} Only` : `${words} Only`;
 }

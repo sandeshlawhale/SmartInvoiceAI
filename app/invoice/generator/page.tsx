@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { DashboardLayout } from "@/components/layout/dashboard-layout";
 import { InvoicePreview } from "@/components/invoice-preview";
@@ -34,6 +34,15 @@ import { IncludedItems } from "@/components/invoice/included-items";
 import { PaymentPlanFields } from "@/components/invoice/payment-plan-fields";
 import { PeriodFields } from "@/components/invoice/period-fields";
 import { calculateInvoiceTotals, calculateLineTotal } from "@/lib/invoice-totals";
+import {
+  convertItems,
+  loadExchangeRate,
+  rateText,
+  toCurrency,
+  type Currency,
+  type ExchangeRate,
+} from "@/lib/currency";
+import { CurrencySelect } from "@/components/forms/currency-select";
 import { GST_STATE_LIST, GST_STATES, resolveGst } from "@/lib/gst";
 import { paymentPlanError } from "@/lib/payments";
 import { UNITS, normalizeName } from "@/lib/product-utils";
@@ -112,6 +121,11 @@ function InvoiceGeneratorContent() {
   // Empty: everything is paid at once
   const [paymentPlan, setPaymentPlan] = useState<PaymentPart[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
+  const [currency, setCurrency] = useState<Currency>("INR");
+  // Until the user picks one, a new invoice uses the seller's currency
+  const [currencyChosen, setCurrencyChosen] = useState(false);
+  const [converting, setConverting] = useState(false);
+  const [rate, setRate] = useState<ExchangeRate | null>(null);
   const [latestDesign, setLatestDesign] = useState<InvoiceDesign | null>(null);
   // Invoices that were sent keep the design they were saved with
   const [keptDesign, setKeptDesign] = useState<InvoiceDesign | null>(null);
@@ -122,11 +136,19 @@ function InvoiceGeneratorContent() {
   const [discountDescription, setDiscountDescription] = useState("");
   const [discountType, setDiscountType] = useState<"flat" | "percentage">("flat");
   const [discountValue, setDiscountValue] = useState<number>(0);
+  const discountBefore = useRef<InvoiceItem["priceBefore"]>();
 
   // Optional sections that can be folded away
   const [discountOpen, setDiscountOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(true);
   const [termsOpen, setTermsOpen] = useState(true);
+
+  // Ready for products whose price is in the other currency
+  useEffect(() => {
+    loadExchangeRate()
+      .then(setRate)
+      .catch((error) => console.error(error));
+  }, []);
 
   useEffect(() => {
     fetchData();
@@ -188,6 +210,7 @@ function InvoiceGeneratorContent() {
         setNotes(invoice.notes || "");
         setCustomField(invoice.customField || "");
         setStatus(invoice.status || "draft");
+        setCurrency(toCurrency(invoice.currency));
         setPaymentPlan(invoice.paymentPlan || []);
         setPayments(invoice.payments || []);
         if (invoice.status !== "draft") {
@@ -261,6 +284,7 @@ function InvoiceGeneratorContent() {
             setSelectedSellerId(defaultSeller._id);
             setSelectedSeller(defaultSeller);
             setCustomField(defaultSeller.customField || "");
+            setCurrency(toCurrency(defaultSeller.currency));
           }
         }
       }
@@ -285,8 +309,44 @@ function InvoiceGeneratorContent() {
     }
   };
 
-  // Swap in the new seller's terms, unless the user has written their own
-  const applySellerTerms = (seller: Seller) => {
+  /** Switches the invoice to another currency and converts every amount at the live rate. */
+  const changeCurrency = async (next: Currency) => {
+    if (next === currency) return;
+    setConverting(true);
+    try {
+      const live = await loadExchangeRate();
+      setRate(live);
+      setItems((prev) =>
+        convertItems(prev, currency, next, live.usdToInr).map((item) => ({
+          ...item,
+          total: calculateLineTotal(item),
+        }))
+      );
+      if (discountType === "flat" && discountValue > 0) {
+        const [discount] = convertItems(
+          [{ price: discountValue, priceBefore: discountBefore.current }],
+          currency,
+          next,
+          live.usdToInr
+        );
+        setDiscountValue(discount.price);
+        discountBefore.current = discount.priceBefore;
+      }
+      setCurrency(next);
+    } catch (error) {
+      toast({
+        title: "Currency not changed",
+        description: error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setConverting(false);
+    }
+  };
+
+  // Swap in the new seller's terms and currency, unless the user has set their own
+  const applySellerDefaults = (seller: Seller) => {
+    if (!invoiceId && !currencyChosen) changeCurrency(toCurrency(seller.currency));
     if (!customField || customField === selectedSeller?.customField) {
       setCustomField(seller.customField || "");
     }
@@ -299,13 +359,13 @@ function InvoiceGeneratorContent() {
       const existing = sellers.find(s => s._id === sellerId);
       if (existing) {
         setSelectedSeller(existing);
-        applySellerTerms(existing);
+        applySellerDefaults(existing);
       } else {
         const res = await fetch(`/api/sellers/${sellerId}`);
         if (res.ok) {
           const seller = await res.json();
           setSelectedSeller(seller);
-          applySellerTerms(seller);
+          applySellerDefaults(seller);
         }
       }
     } else {
@@ -349,12 +409,27 @@ function InvoiceGeneratorContent() {
     products.find((p) => normalizeName(p.name) === normalizeName(name));
 
   const handleProductSelect = (index: number, product: Product) => {
+    const from = toCurrency(product.currency);
+    let priced: Pick<InvoiceItem, "price" | "priceBefore"> = { price: product.price };
+    if (from !== currency) {
+      if (rate) {
+        [priced] = convertItems([priced], from, currency, rate.usdToInr);
+      } else {
+        priced = { price: 0 };
+        toast({
+          title: "Type the price",
+          description: `${product.name} is priced in ${from}, and the live exchange rate could not be loaded.`,
+          variant: "destructive",
+        });
+      }
+    }
     const newItems = [...items];
     newItems[index] = {
       ...newItems[index],
       productId: product._id,
       name: product.name,
-      price: product.price,
+      price: priced.price,
+      priceBefore: priced.priceBefore,
       gst: product.gst,
       hsnCode: product.hsnCode,
       unit: product.unit,
@@ -421,7 +496,7 @@ function InvoiceGeneratorContent() {
       const response = await fetch("/api/ai/fill-invoice", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: aiInput }),
+        body: JSON.stringify({ text: aiInput, currency }),
       });
 
       if (!response.ok) {
@@ -556,6 +631,8 @@ function InvoiceGeneratorContent() {
           invoiceDate,
           dueDate,
           status,
+          currency,
+          exchangeRate: rate?.usdToInr,
           paymentPlan,
           notes,
           customField,
@@ -587,6 +664,8 @@ function InvoiceGeneratorContent() {
           setReverseCharge(false);
           setStatus("draft");
           setPaymentPlan([]);
+          setCurrency(toCurrency(selectedSeller?.currency));
+          setCurrencyChosen(false);
           setDueDate("");
           setNotes("");
           setAiInput("");
@@ -797,6 +876,26 @@ function InvoiceGeneratorContent() {
                       The last day for the customer to pay.
                     </p>
                   </div>
+                  <div className="space-y-2 sm:col-span-2">
+                    <Label htmlFor="invoice-currency">Currency</Label>
+                    <CurrencySelect
+                      id="invoice-currency"
+                      value={currency}
+                      onChange={(next) => {
+                        setCurrencyChosen(true);
+                        changeCurrency(next);
+                      }}
+                      disabled={converting || payments.length > 0}
+                      describedBy="currency-hint"
+                    />
+                    <p id="currency-hint" role="status" className="text-xs text-muted-foreground">
+                      {payments.length > 0
+                        ? "Payments are recorded in this currency. Remove them to change it."
+                        : converting
+                          ? "Converting..."
+                          : `Changing it converts all prices. ${rate ? rateText(rate) : ""}`}
+                    </p>
+                  </div>
                 </div>
 
                 {isRegistered ? (
@@ -865,7 +964,7 @@ function InvoiceGeneratorContent() {
                     setNewProduct({
                       index,
                       asIncluded: false,
-                      initial: { ...item, name, duration: item.duration || parseDuration(name) },
+                      initial: { ...item, currency, name, duration: item.duration || parseDuration(name) },
                     });
                   const includedCount = cleanIncludes(item.includes).length;
                   return (
@@ -883,7 +982,7 @@ function InvoiceGeneratorContent() {
                         </div>
                         <p className="ml-auto flex h-9 items-center text-sm font-semibold tabular-nums max-lg:h-11">
                           <span className="sr-only">Amount before tax: </span>
-                          {formatCurrency(item.price * item.quantity)}
+                          {formatCurrency(item.price * item.quantity, currency)}
                         </p>
                         <IconAction
                           icon={Trash2}
@@ -995,7 +1094,7 @@ function InvoiceGeneratorContent() {
                               setNewProduct({
                                 index,
                                 asIncluded: true,
-                                initial: { name, gst: item.gst, duration: parseDuration(name) },
+                                initial: { name, currency, gst: item.gst, duration: parseDuration(name) },
                               })
                             }
                             onChange={(includes) => patchItem(index, { includes })}
@@ -1056,7 +1155,7 @@ function InvoiceGeneratorContent() {
                       <SelectValue placeholder="Select type" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="flat">Flat (INR)</SelectItem>
+                      <SelectItem value="flat">Flat ({currency})</SelectItem>
                       <SelectItem value="percentage">Percentage (%)</SelectItem>
                     </SelectContent>
                   </Select>
@@ -1078,6 +1177,7 @@ function InvoiceGeneratorContent() {
                 value={paymentPlan}
                 onChange={setPaymentPlan}
                 grandTotal={grandTotal}
+                currency={currency}
                 isRegistered={isRegistered}
               />
             </CollapsibleCard>
@@ -1110,26 +1210,26 @@ function InvoiceGeneratorContent() {
               <dl className="flex flex-wrap items-end gap-x-5 gap-y-1 text-[13px] tabular-nums">
                 <div>
                   <dt className="text-muted-foreground">Subtotal</dt>
-                  <dd className="font-medium">{formatCurrency(subtotal)}</dd>
+                  <dd className="font-medium">{formatCurrency(subtotal, currency)}</dd>
                 </div>
                 {discountAmount > 0 && (
                   <div>
                     <dt className="text-muted-foreground">Discount</dt>
-                    <dd className="font-medium">-{formatCurrency(discountAmount)}</dd>
+                    <dd className="font-medium">-{formatCurrency(discountAmount, currency)}</dd>
                   </div>
                 )}
                 {isRegistered && (
                   <div>
                     <dt className="text-muted-foreground">GST</dt>
-                    <dd className="font-medium">{formatCurrency(totalGst)}</dd>
+                    <dd className="font-medium">{formatCurrency(totalGst, currency)}</dd>
                   </div>
                 )}
                 <div>
                   <dt className="text-muted-foreground">Grand Total</dt>
-                  <dd className="text-lg font-semibold leading-6">{formatCurrency(grandTotal)}</dd>
+                  <dd className="text-lg font-semibold leading-6">{formatCurrency(grandTotal, currency)}</dd>
                 </div>
               </dl>
-              <Button onClick={handleSave} disabled={saving} size="lg" className="shrink-0 max-sm:w-full">
+              <Button onClick={handleSave} disabled={saving || converting} size="lg" className="shrink-0 max-sm:w-full">
                 {saving ? "Saving..." : "Save Invoice"}
               </Button>
             </div>
@@ -1165,6 +1265,7 @@ function InvoiceGeneratorContent() {
               subtotal={subtotal}
               totalGst={totalGst}
               grandTotal={grandTotal}
+              currency={currency}
               status={status}
               paymentPlan={paymentPlan}
               payments={payments}
@@ -1195,7 +1296,7 @@ function InvoiceGeneratorContent() {
             setSelectedSellerId(seller._id!);
             setSelectedSeller(seller);
             setSellerChanged(true);
-            applySellerTerms(seller);
+            applySellerDefaults(seller);
           }}
         />
 

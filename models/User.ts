@@ -1,4 +1,5 @@
-import mongoose, { Schema, Document, Model } from "mongoose";
+import { Schema, Document, Model } from "mongoose";
+import { defineModel } from "@/lib/define-model";
 
 export interface IUser extends Document {
   name: string;
@@ -38,8 +39,7 @@ const UserSchema: Schema = new Schema(
   }
 );
 
-const User: Model<IUser> =
-  mongoose.models.User || mongoose.model<IUser>("User", UserSchema);
+const User = defineModel<Model<IUser>>("User", UserSchema);
 
 export default User;
 

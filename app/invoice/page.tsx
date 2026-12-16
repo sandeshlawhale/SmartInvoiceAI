@@ -19,12 +19,13 @@ import { IconAction } from "@/components/ui/icon-action";
 import { Label } from "@/components/ui/label";
 import { EmptyRow, ListSkeleton, PageIntro } from "@/components/layout/list-page";
 import { CreateInvoiceButton } from "@/components/invoice/create-invoice-button";
+import { CurrencyDialog } from "@/components/invoice/currency-dialog";
 import { PaymentDialog } from "@/components/invoice/payment-dialog";
 import { INVOICE_STATUSES, StatusSelect, statusName } from "@/components/invoice/status-badge";
 import { fillEmailTemplate } from "@/lib/email-template";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
-import { Eye, Edit, Trash2, Download, IndianRupee, Mail, Paperclip, Search } from "lucide-react";
+import { Eye, Edit, Trash2, Download, ArrowRightLeft, Banknote, Mail, Paperclip, Search } from "lucide-react";
 import type { Invoice, Seller } from "@/types";
 import { getPaymentState } from "@/lib/payments";
 import { createInvoicePdf } from "@/lib/invoice-pdf";
@@ -50,6 +51,7 @@ export default function InvoiceTrackerPage() {
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [paymentInvoice, setPaymentInvoice] = useState<Invoice | null>(null);
+  const [currencyInvoice, setCurrencyInvoice] = useState<Invoice | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [invoiceToDelete, setInvoiceToDelete] = useState<string | null>(null);
   const [downloadingInvoice, setDownloadingInvoice] = useState<Invoice | null>(null);
@@ -191,8 +193,8 @@ export default function InvoiceTrackerPage() {
           "{{businessName}}": bizName,
           "{{invoiceNumber}}": invoice.invoiceNumber,
           "{{invoiceDate}}": formatDate(invoice.invoiceDate),
-          "{{totalAmount}}": formatCurrency(invoice.grandTotal),
-          "{{amountDue}}": formatCurrency(getPaymentState(invoice).dueNow),
+          "{{totalAmount}}": formatCurrency(invoice.grandTotal, invoice.currency),
+          "{{amountDue}}": formatCurrency(getPaymentState(invoice).dueNow, invoice.currency),
           "{{dueDate}}": invoice.dueDate ? formatDate(invoice.dueDate) : "",
         };
 
@@ -370,6 +372,7 @@ export default function InvoiceTrackerPage() {
     subtotal: invoice.subtotal,
     totalGst: invoice.totalGst,
     grandTotal: invoice.grandTotal,
+    currency: invoice.currency,
     status: invoice.status,
     paymentPlan: invoice.paymentPlan,
     payments: invoice.payments,
@@ -479,15 +482,15 @@ export default function InvoiceTrackerPage() {
                       {formatDate(invoice.invoiceDate)}
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-right font-semibold tabular-nums">
-                      {formatCurrency(invoice.grandTotal)}
+                      {formatCurrency(invoice.grandTotal, invoice.currency)}
                       {invoice.status === "partial" && (
                         <span className="block text-xs font-normal text-muted-foreground">
-                          {formatCurrency(getPaymentState(invoice).balance)} left
+                          {formatCurrency(getPaymentState(invoice).balance, invoice.currency)} left
                         </span>
                       )}
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-right tabular-nums text-muted-foreground">
-                      {formatCurrency(invoice.totalGst)}
+                      {formatCurrency(invoice.totalGst, invoice.currency)}
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-xs">
                       {invoice.emailSent ? (
@@ -517,7 +520,14 @@ export default function InvoiceTrackerPage() {
                         <IconAction icon={Eye} label="Preview Invoice" onClick={() => handlePreview(invoice)} />
                         <IconAction icon={Edit} label="Edit Invoice" onClick={() => handleEdit(invoice._id!)} />
                         {invoice.status !== "cancelled" && (
-                          <IconAction icon={IndianRupee} label="Record payment" onClick={() => setPaymentInvoice(invoice)} />
+                          <IconAction icon={Banknote} label="Record payment" onClick={() => setPaymentInvoice(invoice)} />
+                        )}
+                        {invoice.status !== "cancelled" && (
+                          <IconAction
+                            icon={ArrowRightLeft}
+                            label={invoice.currency === "USD" ? "Change to rupees (₹)" : "Change to dollars ($)"}
+                            onClick={() => setCurrencyInvoice(invoice)}
+                          />
                         )}
                         <IconAction icon={Download} label="Download PDF" onClick={() => handleDownload(invoice)} />
                         <IconAction icon={Mail} label="Send Email" onClick={() => handleSendEmailClick(invoice)} />
@@ -554,6 +564,12 @@ export default function InvoiceTrackerPage() {
             replaceInvoice(updated);
             setPaymentInvoice(updated);
           }}
+        />
+
+        <CurrencyDialog
+          invoice={currencyInvoice}
+          onClose={() => setCurrencyInvoice(null)}
+          onSaved={replaceInvoice}
         />
 
         <ConfirmDialog

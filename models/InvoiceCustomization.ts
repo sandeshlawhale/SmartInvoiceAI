@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
+import { defineModel } from "@/lib/define-model";
 
 export interface IInvoiceCustomization extends Document {
   userId: mongoose.Types.ObjectId;
@@ -165,8 +166,6 @@ const InvoiceCustomizationSchema: Schema = new Schema(
 
 InvoiceCustomizationSchema.index({ userId: 1 });
 
-const InvoiceCustomization: Model<IInvoiceCustomization> =
-  mongoose.models.InvoiceCustomization ||
-  mongoose.model<IInvoiceCustomization>("InvoiceCustomization", InvoiceCustomizationSchema);
+const InvoiceCustomization = defineModel<Model<IInvoiceCustomization>>("InvoiceCustomization", InvoiceCustomizationSchema);
 
 export default InvoiceCustomization;

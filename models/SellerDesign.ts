@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
+import { defineModel } from "@/lib/define-model";
 import type { InvoiceDesign } from "@/lib/invoice-design";
 
 /** The design of one seller. Sellers without it use the shared InvoiceCustomization. */
@@ -19,7 +20,6 @@ const SellerDesignSchema: Schema = new Schema(
 
 SellerDesignSchema.index({ userId: 1, sellerId: 1 }, { unique: true });
 
-const SellerDesign: Model<ISellerDesign> =
-  mongoose.models.SellerDesign || mongoose.model<ISellerDesign>("SellerDesign", SellerDesignSchema);
+const SellerDesign = defineModel<Model<ISellerDesign>>("SellerDesign", SellerDesignSchema);
 
 export default SellerDesign;

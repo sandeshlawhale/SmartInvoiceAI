@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { CurrencySelect } from "@/components/forms/currency-select";
+import { DEFAULT_CURRENCY, toCurrency } from "@/lib/currency";
 import { AddressFields } from "@/components/forms/address-fields";
 import { GstinDetails, GstinField } from "@/components/forms/gstin-field";
 import { TextField } from "@/components/forms/text-field";
@@ -49,6 +51,7 @@ export function SellerDialog({ onSuccess, initialName }: SellerDialogProps) {
         accountNumber: "",
         ifscCode: "",
         upiId: "",
+        currency: DEFAULT_CURRENCY,
         isDefault: false,
         customField: "",
     });
@@ -70,6 +73,7 @@ export function SellerDialog({ onSuccess, initialName }: SellerDialogProps) {
                 accountNumber: editingSeller.accountNumber || "",
                 ifscCode: editingSeller.ifscCode || "",
                 upiId: editingSeller.upiId || "",
+                currency: toCurrency(editingSeller.currency),
                 isDefault: editingSeller.isDefault || false,
                 customField: editingSeller.customField || "",
             });
@@ -89,6 +93,7 @@ export function SellerDialog({ onSuccess, initialName }: SellerDialogProps) {
                 accountNumber: "",
                 ifscCode: "",
                 upiId: "",
+                currency: DEFAULT_CURRENCY,
                 isDefault: false,
                 customField: "",
             });
@@ -260,6 +265,18 @@ export function SellerDialog({ onSuccess, initialName }: SellerDialogProps) {
                                 value={formData.upiId}
                                 onChange={(upiId) => setFormData({ ...formData, upiId })}
                             />
+                            <div className="space-y-2">
+                                <Label htmlFor="seller-currency">Default Currency</Label>
+                                <CurrencySelect
+                                    id="seller-currency"
+                                    value={formData.currency}
+                                    onChange={(currency) => setFormData({ ...formData, currency })}
+                                    describedBy="seller-currency-hint"
+                                />
+                                <p id="seller-currency-hint" className="text-xs text-muted-foreground">
+                                    New invoices start in it. You can change it on each invoice.
+                                </p>
+                            </div>
                         </div>
                     </div>
 

@@ -15,12 +15,14 @@ import {
 } from "@/components/ui/select";
 import { HALF_AND_HALF, MAX_PARTS, getPaymentState, paymentPlanError } from "@/lib/payments";
 import { formatCurrency } from "@/lib/utils";
+import type { Currency } from "@/lib/currency";
 import type { PaymentPart } from "@/types";
 
 interface PaymentPlanFieldsProps {
   value: PaymentPart[];
   onChange: (value: PaymentPart[]) => void;
   grandTotal: number;
+  currency: Currency;
   /** The seller charges GST */
   isRegistered: boolean;
 }
@@ -30,7 +32,7 @@ const isHalfAndHalf = (plan: PaymentPart[]) =>
   JSON.stringify(HALF_AND_HALF.map(({ label, percent }) => [label, percent]));
 
 /** How the customer pays: everything at once, or in parts. */
-export function PaymentPlanFields({ value, onChange, grandTotal, isRegistered }: PaymentPlanFieldsProps) {
+export function PaymentPlanFields({ value, onChange, grandTotal, currency, isRegistered }: PaymentPlanFieldsProps) {
   // A custom split can look like 50/50 while it is being typed
   const [custom, setCustom] = useState(false);
   const mode = value.length === 0 ? "full" : custom || !isHalfAndHalf(value) ? "custom" : "half";
@@ -67,8 +69,8 @@ export function PaymentPlanFields({ value, onChange, grandTotal, isRegistered }:
 
       {mode === "half" && (
         <p className="text-[13px] text-muted-foreground">
-          The invoice shows the full {formatCurrency(grandTotal)} and asks for{" "}
-          {formatCurrency(parts[0].amount)} first.
+          The invoice shows the full {formatCurrency(grandTotal, currency)} and asks for{" "}
+          {formatCurrency(parts[0].amount, currency)} first.
         </p>
       )}
 
@@ -98,7 +100,7 @@ export function PaymentPlanFields({ value, onChange, grandTotal, isRegistered }:
                 />
               </div>
               <p className="w-24 pb-2 text-right text-[13px] tabular-nums text-muted-foreground max-sm:hidden">
-                {error ? "" : formatCurrency(parts[index].amount)}
+                {error ? "" : formatCurrency(parts[index].amount, currency)}
               </p>
               {value.length > 2 && (
                 <IconAction

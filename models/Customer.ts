@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
+import { defineModel } from "@/lib/define-model";
 
 export interface ICustomer extends Document {
   userId: mongoose.Types.ObjectId;
@@ -69,8 +70,7 @@ const CustomerSchema: Schema = new Schema(
 
 CustomerSchema.index({ userId: 1, name: 1 });
 
-const Customer: Model<ICustomer> =
-  mongoose.models.Customer || mongoose.model<ICustomer>("Customer", CustomerSchema);
+const Customer = defineModel<Model<ICustomer>>("Customer", CustomerSchema);
 
 export default Customer;
 

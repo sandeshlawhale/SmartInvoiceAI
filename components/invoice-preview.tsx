@@ -1,6 +1,7 @@
 "use client";
 
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate, formatPrice } from "@/lib/utils";
+import type { Currency } from "@/lib/currency";
 import { Download, Printer } from "lucide-react";
 import { useReactToPrint } from "react-to-print";
 import { useMemo, useRef } from "react";
@@ -74,6 +75,7 @@ interface InvoicePreviewProps {
   subtotal?: number;
   totalGst?: number;
   grandTotal?: number;
+  currency?: Currency;
   /** A paid invoice asks for nothing more */
   status?: Invoice["status"];
   paymentPlan?: Invoice["paymentPlan"];
@@ -117,6 +119,7 @@ export function InvoicePreview({
   subtotal = 0,
   totalGst = 0,
   grandTotal = 0,
+  currency = "INR",
   status,
   paymentPlan,
   payments = [],
@@ -132,6 +135,7 @@ export function InvoicePreview({
   customization,
   showActions = true,
 }: InvoicePreviewProps) {
+  const money = (amount: number) => formatCurrency(amount, currency);
   const invoiceRef = useRef<HTMLDivElement>(null);
 
   const paper = customization?.paperSize || DEFAULT_DESIGN.paperSize;
@@ -212,7 +216,8 @@ export function InvoicePreview({
     ["", seller?.bankName],
     ["A/c no.", seller?.accountNumber],
     ["IFSC", seller?.ifscCode],
-    ["UPI", seller?.upiId],
+    // UPI only takes rupees
+    ["UPI", currency === "INR" ? seller?.upiId : undefined],
   ].filter(([, value]) => value);
 
   const c: InvoiceDesign = {
@@ -246,7 +251,7 @@ export function InvoicePreview({
   // Once everything is paid, the schedule with its dates says it all
   const showsAmountDue = !payment.isPaid && (payment.parts.length > 0 || payment.received > 0);
 
-  const payLink = c.showUpiQr
+  const payLink = c.showUpiQr && currency === "INR"
     ? upiLink({
         upiId: seller?.upiId,
         name: seller?.accountHolder || seller?.businessName,
@@ -371,15 +376,15 @@ export function InvoicePreview({
   const discountLabel = [discountName, discountType === "percentage" && `${discountValue}%`]
     .filter(Boolean)
     .join(", ");
-  const totalLines: [string, string][] = [["Subtotal", formatCurrency(subtotal)]];
+  const totalLines: [string, string][] = [["Subtotal", money(subtotal)]];
   if (discountAmount > 0) {
     totalLines.push([
       discountLabel ? `Discount (${discountLabel})` : "Discount",
-      `-${formatCurrency(discountAmount)}`,
+      `-${money(discountAmount)}`,
     ]);
-    if (showGst) totalLines.push(["Taxable value", formatCurrency(subtotal - discountAmount)]);
+    if (showGst) totalLines.push(["Taxable value", money(subtotal - discountAmount)]);
   }
-  taxLines.forEach(([label, amount]) => totalLines.push([label, formatCurrency(amount)]));
+  taxLines.forEach(([label, amount]) => totalLines.push([label, money(amount)]));
 
   const terms = c.showTerms && customField?.trim();
   // Needed on tax invoices, optional otherwise
@@ -499,10 +504,10 @@ export function InvoicePreview({
                   </span>
                 )}
               </td>
-              <td className="whitespace-nowrap py-1.5 pl-2 text-right">{formatCurrency(item.price)}</td>
+              <td className="whitespace-nowrap py-1.5 pl-2 text-right">{formatPrice(item.price, currency)}</td>
               {showGst && <td className="py-1.5 pl-2 text-right">{item.gst}%</td>}
               <td className={`whitespace-nowrap py-1.5 pl-2 text-right font-semibold ${lastCell}`}>
-                {formatCurrency(item.total)}
+                {money(item.total)}
               </td>
             </tr>
           ))}
@@ -559,12 +564,12 @@ export function InvoicePreview({
             >
               <span className="text-[13px]">Grand total</span>
               <span className="whitespace-nowrap text-lg leading-tight" style={{ color: isModern ? INK : accent }}>
-                {formatCurrency(grandTotal)}
+                {money(grandTotal)}
               </span>
             </div>
             {c.showAmountInWords && grandTotal > 0 && (
               <p className={`mt-1 text-right [text-wrap:balance] ${SMALL} text-gray-600`}>
-                {amountInWords(grandTotal)}
+                {amountInWords(grandTotal, currency)}
               </p>
             )}
             {showsAmountDue && (
@@ -574,7 +579,7 @@ export function InvoicePreview({
                     <span className="text-gray-600">
                       Received{payments.length === 1 && ` on ${formatDate(payments[0].date)}`}
                     </span>
-                    <span className="whitespace-nowrap">-{formatCurrency(payment.received)}</span>
+                    <span className="whitespace-nowrap">-{money(payment.received)}</span>
                   </div>
                 )}
                 <div
@@ -587,7 +592,7 @@ export function InvoicePreview({
                 >
                   <span className="text-[13px]">Amount due now</span>
                   <span className="whitespace-nowrap text-base leading-tight">
-                    {formatCurrency(payment.dueNow)}
+                    {money(payment.dueNow)}
                   </span>
                 </div>
               </div>
@@ -616,7 +621,7 @@ export function InvoicePreview({
                   {part.percent < 100 && ` (${part.percent}%)`}
                 </p>
                 <p>
-                  <span className="font-semibold text-gray-900">{formatCurrency(part.amount)}</span>{" "}
+                  <span className="font-semibold text-gray-900">{money(part.amount)}</span>{" "}
                   {part.state === "paid" && (part.paidOn ? `Paid on ${formatDate(part.paidOn)}` : "Paid")}
                   {part.state === "due" && "Due now"}
                   {part.state === "later" && "Later"}

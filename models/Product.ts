@@ -1,10 +1,13 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
+import { CURRENCIES, DEFAULT_CURRENCY, type Currency } from "@/lib/currency";
+import { defineModel } from "@/lib/define-model";
 import type { Duration, IncludedEntry } from "@/types";
 
 export interface IProduct extends Document {
   userId: mongoose.Types.ObjectId;
   name: string;
   price: number;
+  currency?: Currency;
   gst: number;
   hsnCode?: string;
   type?: "product" | "service";
@@ -41,6 +44,12 @@ const ProductSchema: Schema = new Schema(
       type: Number,
       required: true,
       min: 0,
+    },
+    // What the price is in
+    currency: {
+      type: String,
+      enum: CURRENCIES,
+      default: DEFAULT_CURRENCY,
     },
     gst: {
       type: Number,
@@ -86,8 +95,7 @@ const ProductSchema: Schema = new Schema(
 
 ProductSchema.index({ userId: 1 });
 
-const Product: Model<IProduct> =
-  mongoose.models.Product || mongoose.model<IProduct>("Product", ProductSchema);
+const Product = defineModel<Model<IProduct>>("Product", ProductSchema);
 
 export default Product;
 

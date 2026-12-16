@@ -5,6 +5,8 @@ import { getGeminiModel } from "@/lib/gemini";
 import { connectDB } from "@/lib/db";
 import Customer from "@/models/Customer";
 import Product from "@/models/Product";
+import { convertPrice, toCurrency } from "@/lib/currency";
+import { getExchangeRate } from "@/lib/exchange-rate";
 import { normalizeName } from "@/lib/product-utils";
 import { cleanDuration, cleanIncludes, parseDuration } from "@/lib/service-period";
 import type { Duration, IncludedEntry } from "@/types";
@@ -19,6 +21,7 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const { text } = body;
+    const currency = toCurrency(body.currency);
 
     if (!text) {
       return NextResponse.json(
@@ -33,9 +36,17 @@ export async function POST(request: NextRequest) {
     const customers = await Customer.find({ userId: session.user.id }).select(
       "name email phone address gstin"
     );
-    const products = await Product.find({ userId: session.user.id }).select(
-      "name price gst hsnCode unit description duration includes"
-    );
+    const savedProducts = await Product.find({ userId: session.user.id })
+      .select("name price currency gst hsnCode unit description duration includes")
+      .lean();
+    // Prices in the currency of the invoice, or 0 to type in if the live rate is missing
+    const needsRate = savedProducts.some((product) => toCurrency(product.currency) !== currency);
+    const rate = needsRate ? await getExchangeRate() : null;
+    const products = savedProducts.map(({ currency: saved, ...product }) => {
+      const from = toCurrency(saved);
+      if (from === currency) return product;
+      return { ...product, price: rate ? convertPrice(product.price, from, currency, rate.usdToInr) : 0 };
+    });
 
     const systemPrompt = `You are an AI assistant that extracts structured invoice data from unstructured text.
 
@@ -43,6 +54,8 @@ Extract the following information:
 1. Buyer/Customer information (name, email, phone, address, GSTIN)
 2. Products (name, quantity, price, GST percentage, HSN code if mentioned, and what is included with it)
 3. Invoice details (date, notes)
+
+All prices are in ${currency}. Return plain numbers and do not convert them.
 
 Available customers: ${JSON.stringify(customers)}
 Available products: ${JSON.stringify(products)}

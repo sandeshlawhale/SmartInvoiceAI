@@ -4,9 +4,11 @@ import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import Invoice from "@/models/Invoice";
 import Seller from "@/models/Seller";
-import { formatPhoneNumber } from "@/lib/utils";
+import { formatCurrency, formatPhoneNumber } from "@/lib/utils";
 import { calculateInvoiceTotals } from "@/lib/invoice-totals";
 import { prepareItems, toSellerDetails } from "@/lib/invoice-input";
+import { isRate, toCurrency } from "@/lib/currency";
+import { getExchangeRate } from "@/lib/exchange-rate";
 import { resolveGst } from "@/lib/gst";
 import { paymentPlanError, preparePaymentPlan, statusFromPayments, sumPayments } from "@/lib/payments";
 import { invoiceNumberError, isDuplicateKeyError } from "@/lib/invoice-number";
@@ -88,6 +90,25 @@ export async function PUT(
       return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
     }
 
+    const oldCurrency = toCurrency(invoice.currency);
+    const currency = body.currency === undefined ? oldCurrency : toCurrency(body.currency);
+    if (currency !== oldCurrency) {
+      if (invoice.payments.length > 0) {
+        return NextResponse.json(
+          { error: "Payments are recorded in the current currency. Remove them to change it." },
+          { status: 400 }
+        );
+      }
+      // Without converted prices only the symbol would change
+      if (!body.items) {
+        return NextResponse.json({ error: "Send the converted items as well" }, { status: 400 });
+      }
+      const exchangeRate = isRate(body.exchangeRate)
+        ? body.exchangeRate
+        : (await getExchangeRate())?.usdToInr;
+      invoice.set({ currency, exchangeRate });
+    }
+
     const numberChanged =
       body.invoiceNumber !== undefined && body.invoiceNumber !== invoice.invoiceNumber;
 
@@ -166,7 +187,7 @@ export async function PUT(
       const received = sumPayments(invoice.payments);
       if (received > grandTotal) {
         return NextResponse.json(
-          { error: `The new total is less than the ₹${received} already received` },
+          { error: `The new total is less than the ${formatCurrency(received, currency)} already received` },
           { status: 400 }
         );
       }
@@ -184,7 +205,7 @@ export async function PUT(
 
     await invoice.save();
 
-    const newProducts = items ? await addMissingProducts(userId, items) : [];
+    const newProducts = items ? await addMissingProducts(userId, items, currency) : [];
 
     return NextResponse.json({ ...invoice.toObject(), newProducts }, { status: 200 });
   } catch (error: unknown) {

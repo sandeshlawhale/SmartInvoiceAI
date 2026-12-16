@@ -1,3 +1,4 @@
+import { toCurrency } from "@/lib/currency";
 import { resolveGst } from "@/lib/gst";
 import { calculateInvoiceTotals, calculateLineTotal } from "@/lib/invoice-totals";
 import { resolveItemPeriods } from "@/lib/service-period";
@@ -78,6 +79,7 @@ export function sampleInvoice(ownSeller?: Seller | null) {
     subtotal,
     totalGst,
     grandTotal,
+    currency: toCurrency(seller.currency),
     taxType: tax.taxType,
     placeOfSupply: tax.placeOfSupply,
     customField: seller.customField,

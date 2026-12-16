@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import { Plus } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { cn, formatCurrency } from "@/lib/utils";
+import { cn, formatPrice } from "@/lib/utils";
 import { normalizeName } from "@/lib/product-utils";
 import type { Product } from "@/types";
 
@@ -48,7 +48,7 @@ export function ProductNameInput({
     content: (
       <>
         <span>{product.name}</span>
-        <span className="shrink-0 text-muted-foreground">{formatCurrency(product.price)}</span>
+        <span className="shrink-0 text-muted-foreground">{formatPrice(product.price, product.currency)}</span>
       </>
     ),
     choose: () => onSelect(product),

@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import Seller from "@/models/Seller";
+import { toCurrency } from "@/lib/currency";
 import SellerDesign from "@/models/SellerDesign";
 
 export async function GET(
@@ -70,6 +71,7 @@ export async function PUT(
       ifscCode,
       isDefault,
       customField,
+      currency,
     } = body;
 
     await connectDB();
@@ -102,6 +104,7 @@ export async function PUT(
         ifscCode,
         isDefault,
         customField,
+        ...(currency !== undefined && { currency: toCurrency(currency) }),
       },
       { new: true, runValidators: true }
     );
