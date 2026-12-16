@@ -8,11 +8,16 @@ export interface EmailTemplate {
 /** Fills in the {{placeholders}} of the user's email template. */
 export function fillEmailTemplate(template: EmailTemplate, values: Record<string, string>) {
   const { reviewLink, signature } = template;
-  let subject = template.subject;
-  let body = reviewLink
-    ? template.body.replaceAll("{{reviewLink}}", reviewLink)
-    : // Without a link, drop the whole line that asks for a review
-      template.body.replace(/^.*\{\{reviewLink\}\}.*$/gm, "");
+  let subject = template.subject.replaceAll("{{reviewLink}}", reviewLink || "");
+  let body = template.body.trim();
+  if (signature) body += "\n\n" + signature;
+  body = reviewLink
+    ? body.replaceAll("{{reviewLink}}", reviewLink)
+    : // Without a link, drop its line, and the sentence ending in ":" that leads to it
+      body.replace(
+        /[^.!?\n]*:[ \t]*\n\s*\{\{reviewLink\}\}[ \t]*$|^.*\{\{reviewLink\}\}.*$/gm,
+        ""
+      );
 
   Object.entries(values).forEach(([key, value]) => {
     subject = subject.replaceAll(key, value);
@@ -20,7 +25,6 @@ export function fillEmailTemplate(template: EmailTemplate, values: Record<string
   });
 
   body = body.replace(/\n{3,}/g, "\n\n").trim();
-  if (signature) body += "\n\n" + signature;
 
   return { subject, body };
 }
