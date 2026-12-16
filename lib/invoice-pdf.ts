@@ -1,12 +1,11 @@
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
+import { SHEET_WIDTH_MM } from "@/lib/invoice-design";
 
-// Sheets are laid out 148 mm wide (A5). For A4 the result is enlarged.
-const LAYOUT_WIDTH_MM = 148;
 const BREAK_MARGIN_MM = 6;
 const PAPER = {
   a4: { width: 210, height: 297, resolution: 3 },
-  a5: { width: 148, height: 210, resolution: 2 },
+  a5: { width: 148, height: 210, resolution: 3 },
 };
 
 /**
@@ -17,7 +16,8 @@ const PAPER = {
 export async function createInvoicePdf(sheet: HTMLElement): Promise<jsPDF> {
   const format = sheet.dataset.paper === "a5" ? "a5" : "a4";
   const paper = PAPER[format];
-  const enlarge = paper.width / LAYOUT_WIDTH_MM;
+  const layoutWidth = SHEET_WIDTH_MM[format];
+  const enlarge = paper.width / layoutWidth;
   const layoutHeight = paper.height / enlarge;
 
   // Render a copy at exact page width, so the result does not depend on how
@@ -26,7 +26,7 @@ export async function createInvoicePdf(sheet: HTMLElement): Promise<jsPDF> {
   host.style.cssText = "position:fixed;left:-10000px;top:0;";
   const copy = sheet.cloneNode(true) as HTMLElement;
   Object.assign(copy.style, {
-    width: `${LAYOUT_WIDTH_MM}mm`,
+    width: `${layoutWidth}mm`,
     maxWidth: "none",
     height: "auto",
     minHeight: `${layoutHeight}mm`,
@@ -62,7 +62,7 @@ export async function createInvoicePdf(sheet: HTMLElement): Promise<jsPDF> {
       };
     });
 
-    const pxPerMm = canvas.width / LAYOUT_WIDTH_MM;
+    const pxPerMm = canvas.width / layoutWidth;
     const pageHeight = Math.floor(layoutHeight * pxPerMm);
     const margin = Math.round(BREAK_MARGIN_MM * pxPerMm);
     const tolerance = 6; // sub-pixel rounding must not create an empty page

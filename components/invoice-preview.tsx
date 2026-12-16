@@ -8,7 +8,14 @@ import { GST_STATES, TaxType, localTaxName } from "@/lib/gst";
 import { formatDuration, formatPeriod, toIncludedItem } from "@/lib/service-period";
 import { amountInWords } from "@/lib/amount-in-words";
 import { qrImage, upiLink } from "@/lib/upi-qr";
-import { DEFAULT_DESIGN, INK, InvoiceDesign, brandColors } from "@/lib/invoice-design";
+import {
+  DEFAULT_DESIGN,
+  INK,
+  InvoiceDesign,
+  SHEET_HEIGHT_MM,
+  SHEET_WIDTH_MM,
+  brandColors,
+} from "@/lib/invoice-design";
 import type { Duration, IncludedEntry } from "@/types";
 import { IconAction } from "@/components/ui/icon-action";
 import { FitSheet } from "@/components/invoice/fit-sheet";
@@ -80,6 +87,12 @@ interface InvoicePreviewProps {
   showActions?: boolean;
 }
 
+// Type on the sheet. At A5 these are printed as they are: 11px is 8.25pt, the
+// smallest size that stays easy to read on paper.
+const SMALL = "text-[11px] leading-[1.4]";
+const LABEL = `${SMALL} font-medium text-gray-600`;
+const SHEET_PADDING_MM = 7.5;
+
 const getInitials = (name: string) => {
   if (!name) return "AI";
   const words = name.trim().split(/\s+/);
@@ -114,14 +127,15 @@ export function InvoicePreview({
   const invoiceRef = useRef<HTMLDivElement>(null);
 
   const paper = customization?.paperSize || DEFAULT_DESIGN.paperSize;
+  const printZoom = (paper === "a4" ? 210 : 148) / SHEET_WIDTH_MM[paper];
 
   const handlePrint = useReactToPrint({
     contentRef: invoiceRef,
-    // The sheet is laid out at A5 size; A4 has the same shape and is larger
+    // The page margins take the place of the sheet's own padding
     pageStyle: `
       @page {
         size: ${paper === "a4" ? "A4" : "A5"};
-        margin: ${paper === "a4" ? "9mm" : "6.3mm"};
+        margin: ${SHEET_PADDING_MM * printZoom}mm;
       }
       @media print {
         body {
@@ -130,14 +144,14 @@ export function InvoicePreview({
           print-color-adjust: exact;
         }
         [data-paper] {
-          width: 135.4mm !important;
-          min-height: 195mm !important;
+          width: ${SHEET_WIDTH_MM[paper] - 2 * SHEET_PADDING_MM}mm !important;
+          min-height: ${SHEET_HEIGHT_MM[paper] - 2 * SHEET_PADDING_MM - 1}mm !important;
           padding: 0 !important;
-          zoom: ${paper === "a4" ? Math.SQRT2 : 1};
+          zoom: ${printZoom};
         }
         [data-band] {
           margin: 0 !important;
-          padding: 12px 16px !important;
+          padding: 14px 16px !important;
           border-radius: 6px;
         }
       }
@@ -186,9 +200,9 @@ export function InvoicePreview({
   }
 
   const paymentDetails = [
-    ["Account name", seller?.accountHolder],
-    ["Bank", seller?.bankName],
-    ["Account no.", seller?.accountNumber],
+    ["", seller?.accountHolder],
+    ["", seller?.bankName],
+    ["A/c no.", seller?.accountNumber],
     ["IFSC", seller?.ifscCode],
     ["UPI", seller?.upiId],
   ].filter(([, value]) => value);
@@ -202,21 +216,23 @@ export function InvoicePreview({
   const brand = brandColors(c.primaryColor);
   const isModern = c.template === "modern";
   const isMinimal = c.template === "minimal";
-  // Modern puts the header on a band of the brand color
+  // Modern puts the header on a band of the brand color, Classic uses the color
+  // for the title, total and main line, Minimal is black and white
+  const accent = isMinimal ? INK : brand.text;
   const headerColors = isModern
     ? { name: brand.onFill, title: brand.onFill, small: brand.onFill }
-    : { name: INK, title: brand.text, small: "#4b5563" };
+    : { name: INK, title: accent, small: "#4b5563" };
   const initialsStyle = isModern
     ? { backgroundColor: brand.onFill, color: brand.fill }
     : isMinimal
       ? { border: `1px solid ${INK}`, color: INK }
       : { backgroundColor: brand.fill, color: brand.onFill };
-  const tableHeadStyle = isModern
+  const headCellStyle = isModern
     ? { backgroundColor: brand.tint, color: INK }
-    : isMinimal
-      ? { color: INK }
-      : { backgroundColor: brand.fill, color: brand.onFill };
-  const headCellStyle = isMinimal ? { borderBottom: `1px solid ${INK}` } : undefined;
+    : { borderBottom: `1.5px solid ${isMinimal ? INK : brand.fill}`, color: INK };
+  // Cells line up with the page edges, except on Modern's tinted table head
+  const firstCell = isModern ? "pl-2.5" : "";
+  const lastCell = isModern ? "pr-2.5" : "";
 
   const payLink = c.showUpiQr
     ? upiLink({
@@ -230,179 +246,84 @@ export function InvoicePreview({
   const shownPaymentDetails = c.showPaymentDetails ? paymentDetails : [];
 
   const renderHeader = () => {
-    const logoNode = c.showLogo && (
-      <div className="shrink-0">
-        {c.logoUrl ? (
-          <img
-            src={c.logoUrl}
-            alt="Logo"
-            className={`max-h-10 max-w-[100px] rounded object-contain ${isModern ? "bg-white p-1" : ""}`}
-          />
-        ) : (
-          <div
-            className="flex items-center justify-center rounded font-bold text-xs"
-            style={{
-              ...initialsStyle,
-              width: "36px",
-              height: "36px",
-            }}
-          >
-            {getInitials(c.businessName)}
-          </div>
-        )}
-      </div>
-    );
-
-    const titleNode = (
-      <div className="shrink-0 whitespace-nowrap text-right">
-        <h1
-          className="text-base font-extrabold tracking-wider uppercase"
-          style={{ color: headerColors.title }}
+    const hasLogo = c.headerLayout !== "layout2" && c.showLogo;
+    return (
+      <div className="flex items-start justify-between gap-6">
+        <div
+          className={`min-w-0 ${
+            c.headerLayout === "layout3" ? "space-y-2" : "flex items-center gap-3"
+          }`}
         >
-          {isTaxInvoice ? "Tax Invoice" : "Invoice"}
-        </h1>
-        <p className="text-[11px] font-bold" style={{ color: headerColors.small }}>#{invoiceNumber}</p>
-        {invoiceDate && (
-          <p className="text-[9px] mt-0.5" style={{ color: headerColors.small }}>
-            <span className="font-semibold">Date:</span> {formatDate(invoiceDate)}
-          </p>
-        )}
-        {dueDate && (
-          <p className="text-[9px]" style={{ color: headerColors.small }}>
-            <span className="font-semibold">Due:</span> {formatDate(dueDate)}
-          </p>
-        )}
-      </div>
-    );
-
-    if (c.headerLayout === "layout2") {
-      // Layout 2: Business Name, INVOICE (No logo)
-      return (
-        <div className="flex justify-between items-start gap-4">
-          <div>
+          {hasLogo &&
+            (c.logoUrl ? (
+              <img
+                src={c.logoUrl}
+                alt="Logo"
+                className={`max-h-12 max-w-[120px] shrink-0 rounded object-contain ${isModern ? "bg-white p-1" : ""}`}
+              />
+            ) : (
+              <div
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-sm font-semibold"
+                style={initialsStyle}
+              >
+                {getInitials(c.businessName)}
+              </div>
+            ))}
+          <div className="min-w-0">
             {c.showBusinessName && (
-              <h2 className="text-sm font-bold uppercase tracking-wide" style={{ color: headerColors.name }}>
+              <h2
+                className="break-words text-base font-semibold leading-tight"
+                style={{ color: headerColors.name }}
+              >
                 {c.businessName}
               </h2>
             )}
             {c.showTagline && c.tagline && (
-              <p className="text-[10px] italic mt-0.5" style={{ color: headerColors.small }}>{c.tagline}</p>
+              <p className={`mt-0.5 ${SMALL}`} style={{ color: headerColors.small }}>
+                {c.tagline}
+              </p>
             )}
           </div>
-          {titleNode}
         </div>
-      );
-    }
-
-    if (c.headerLayout === "layout3") {
-      // Layout 3: Logo, Business Name, Tagline, INVOICE
-      return (
-        <div className="flex flex-col space-y-1">
-          <div className="flex justify-between items-start gap-4">
-            <div className="space-y-1">
-              {logoNode}
-              <div>
-                {c.showBusinessName && (
-                  <h2 className="text-sm font-bold uppercase tracking-wide" style={{ color: headerColors.name }}>
-                    {c.businessName}
-                  </h2>
-                )}
-                {c.showTagline && c.tagline && (
-                  <p className="text-[10px] italic mt-0.5" style={{ color: headerColors.small }}>{c.tagline}</p>
-                )}
-              </div>
-            </div>
-            {titleNode}
-          </div>
+        <div className="shrink-0 whitespace-nowrap text-right">
+          <h1
+            className="text-[22px] font-semibold leading-tight"
+            style={{ color: headerColors.title }}
+          >
+            {isTaxInvoice ? "Tax Invoice" : "Invoice"}
+          </h1>
+          <p className="mt-0.5 font-medium leading-snug" style={{ color: headerColors.name }}>
+            {invoiceNumber}
+          </p>
         </div>
-      );
-    }
-
-    // Default Layout 1: Logo on Left, Business Name & INVOICE on Right
-    return (
-      <div className="flex justify-between items-start gap-4">
-        <div className="flex items-center gap-3">
-          {logoNode}
-          {c.showBusinessName && (
-            <div>
-              <h2 className="text-sm font-bold uppercase tracking-wide" style={{ color: headerColors.name }}>
-                {c.businessName}
-              </h2>
-              {c.showTagline && c.tagline && (
-                <p className="text-[10px] italic mt-0.5" style={{ color: headerColors.small }}>{c.tagline}</p>
-              )}
-            </div>
-          )}
-        </div>
-        {titleNode}
       </div>
     );
   };
 
   const renderFooter = () => {
-    const thankYouNode = c.showThankYou && c.thankYouMessage && (
-      <p className="text-[10px] font-semibold text-gray-800">{c.thankYouMessage}</p>
-    );
-
-    const notesNode = c.showNotes && c.notes && (
-      <p className="text-[9px] text-gray-500 italic leading-snug">
-        <span className="font-bold not-italic mr-1 text-gray-600">Note:</span>
-        {c.notes}
-      </p>
-    );
-
-    const websiteNode = c.showWebsiteFooter && c.website && (
-      <p className="text-[10px] font-bold" style={{ color: brand.text }}>
-        {c.website}
-      </p>
-    );
-
-    const socialNode = c.showSocialLinks && c.socialLinks && (
-      <p className="text-[9px] text-gray-500">{c.socialLinks}</p>
-    );
-
-    const poweredByNode = c.showPoweredBy && (
-      <div className="text-center text-[8px] text-gray-500 pt-1 border-t border-gray-100 w-full">
-        Powered by <span className="font-bold text-gray-600">Smart Invoice AI</span>
-      </div>
-    );
-
-    let footerContent;
-
-    if (c.footerLayout === "layout2") {
-      footerContent = (
-        <div className="flex flex-col space-y-0.5">
-          {notesNode}
-          {websiteNode}
-        </div>
-      );
-    } else if (c.footerLayout === "layout3") {
-      footerContent = (
-        <div className="flex flex-col space-y-0.5">
-          <div className="flex justify-between items-center">
-            {thankYouNode}
-            {websiteNode}
-          </div>
-          {socialNode}
-        </div>
-      );
-    } else {
-      footerContent = (
-        <div className="flex justify-between items-center">
-          {thankYouNode}
-          {websiteNode}
-        </div>
-      );
-    }
+    const thankYou = c.footerLayout !== "layout2" && c.showThankYou && c.thankYouMessage;
+    const footerNote = c.footerLayout === "layout2" && c.showNotes && c.notes;
+    const social = c.footerLayout === "layout3" && c.showSocialLinks && c.socialLinks;
+    const website = c.showWebsiteFooter && c.website;
+    if (!thankYou && !footerNote && !social && !website && !c.showPoweredBy) return null;
 
     return (
-      <div data-pdf-keep className="pt-3 pb-3 w-full flex flex-col gap-1.5">
-        <div
-          className={`mb-1 w-full ${isMinimal ? "h-px" : "h-[2px]"}`}
-          style={{ backgroundColor: isMinimal ? "#d1d5db" : brand.fill }}
-        />
-        {footerContent}
-        {poweredByNode}
+      <div data-pdf-keep className={`border-t border-gray-300 pt-2.5 ${SMALL} text-gray-600`}>
+        <div className="flex items-start justify-between gap-6">
+          <div className="min-w-0">
+            {thankYou && <p className="font-medium text-gray-900">{thankYou}</p>}
+            {footerNote && <p className="whitespace-pre-line">{footerNote}</p>}
+            {social && <p>{social}</p>}
+          </div>
+          <div className="shrink-0 text-right">
+            {website && (
+              <p className="font-medium" style={{ color: accent }}>
+                {website}
+              </p>
+            )}
+            {c.showPoweredBy && <p className="text-[10px]">Powered by Smart Invoice AI</p>}
+          </div>
+        </div>
       </div>
     );
   };
@@ -410,346 +331,279 @@ export function InvoicePreview({
   // Invoices with GST have to show the seller's name, address and GSTIN
   const showSellerAddress = c.showAddress || Boolean(seller?.gstin);
 
+  const cityLine = (party?: { city?: string; state?: string; pincode?: string }) =>
+    [[party?.city, party?.state].filter(Boolean).join(", "), party?.pincode]
+      .filter(Boolean)
+      .join(" - ");
+
+  const renderParty = (label: string, name?: string, lines: (string | false | undefined)[] = []) => (
+    <div className="min-w-0 break-words">
+      <h3 className={LABEL}>{label}</h3>
+      {name && <p className="mt-0.5 text-[13px] font-semibold capitalize leading-snug">{name}</p>}
+      {lines.filter(Boolean).map((line, i) => (
+        <p key={i} className={`whitespace-pre-line ${SMALL} text-gray-700`}>
+          {line}
+        </p>
+      ))}
+    </div>
+  );
+
+  const dates: [string, string][] = [];
+  if (invoiceDate) dates.push(["Invoice date", formatDate(invoiceDate)]);
+  if (dueDate) dates.push(["Due date", formatDate(dueDate)]);
+
+  // "1 6 months" reads like 16 months, so such units get a line of their own.
+  // One of them moves all units, which keeps the column even.
+  const unitsBelow = items.some(({ unit }) => unit && /\d|\s|.{6}/.test(unit));
+
+  const discountLabel = [discountName, discountType === "percentage" && `${discountValue}%`]
+    .filter(Boolean)
+    .join(", ");
+  const totalLines: [string, string][] = [["Subtotal", formatCurrency(subtotal)]];
+  if (discountAmount > 0) {
+    totalLines.push([
+      discountLabel ? `Discount (${discountLabel})` : "Discount",
+      `-${formatCurrency(discountAmount)}`,
+    ]);
+    if (showGst) totalLines.push(["Taxable value", formatCurrency(subtotal - discountAmount)]);
+  }
+  taxLines.forEach(([label, amount]) => totalLines.push([label, formatCurrency(amount)]));
+
+  const terms = c.showTerms && customField?.trim();
+  // Needed on tax invoices, optional otherwise
+  const hasSignature = c.showSignature && (isTaxInvoice || Boolean(c.signatureUrl));
+
   const sheet = (
     <>
-        {/* Header Section */}
+      <div
+        data-band={isModern || undefined}
+        className={isModern ? "-mx-[7.5mm] -mt-[7.5mm] px-[7.5mm] py-5" : ""}
+        style={isModern ? { backgroundColor: brand.fill } : undefined}
+      >
+        {renderHeader()}
+      </div>
+
+      {/* One slim line, in the same two columns as the addresses below */}
+      {(dates.length > 0 || !isModern) && (
         <div
-          data-band={isModern || undefined}
-          className={isModern ? "-mx-6 -mt-6 mb-1 px-6 pb-4 pt-5" : "border-b border-gray-200 pb-1.5"}
-          style={isModern ? { backgroundColor: brand.fill } : undefined}
+          className={`mt-4 grid grid-cols-2 gap-x-4 ${
+            isModern ? "" : `border-gray-300 ${dates.length > 0 ? "border-y py-2" : "border-t"}`
+          }`}
         >
-          {renderHeader()}
+          {dates.map(([label, value]) => (
+            <p key={label}>
+              <span className={`mr-2 ${LABEL}`}>{label}</span>
+              <span className="font-semibold">{value}</span>
+            </p>
+          ))}
         </div>
+      )}
 
-        {/* Customer & Seller Details */}
-        <div className="grid grid-cols-2 gap-4 pt-1">
-          {/* Left: Customer (Bill To) */}
-          <div className="text-left space-y-0.5">
-            <h3 className="text-[8px] font-extrabold uppercase tracking-wider text-gray-500">
-              Bill To
-            </h3>
-            {buyer?.name && (
-              <p className="font-bold text-[10px] capitalize text-gray-900">
-                {buyer.name}
-              </p>
-            )}
-            {buyer?.address && (
-              <p className="text-gray-700 leading-tight">{buyer.address}</p>
-            )}
-            {(buyer?.city || buyer?.state || buyer?.pincode) && (
-              <p className="text-gray-700 leading-tight">
-                {[
-                  buyer.city,
-                  buyer.state
-                    ? buyer.city
-                      ? `, ${buyer.state}`
-                      : buyer.state
-                    : "",
-                  buyer.pincode ? ` - ${buyer.pincode}` : "",
-                ]
-                  .filter(Boolean)
-                  .join("")}
-              </p>
-            )}
-            {buyer?.gstin && (
-              <p className="text-gray-600 font-medium">GSTIN: {buyer.gstin}</p>
-            )}
-            {buyer?.phone && <p className="text-gray-600">Ph: {buyer.phone}</p>}
-            {buyer?.email && <p className="text-gray-600">{buyer.email}</p>}
-            {buyer?.shippingAddress && (
-              <p className="whitespace-pre-line text-gray-700 leading-tight">
-                <span className="font-semibold">Deliver to:</span> {buyer.shippingAddress}
-              </p>
-            )}
-            {isTaxInvoice && placeOfSupply && (
-              <p className="text-gray-600">
-                Place of Supply: {GST_STATES[placeOfSupply]} ({placeOfSupply})
-              </p>
-            )}
-            {isTaxInvoice && (
-              <p className="text-gray-600">Reverse Charge: {reverseCharge ? "Yes" : "No"}</p>
-            )}
-          </div>
+      <div className="mt-4 grid grid-cols-2 gap-x-4">
+        {renderParty("Bill to", buyer?.name, [
+          buyer?.address,
+          cityLine(buyer),
+          buyer?.gstin && `GSTIN: ${buyer.gstin}`,
+          buyer?.phone,
+          buyer?.email,
+          buyer?.shippingAddress && `Deliver to: ${buyer.shippingAddress}`,
+          isTaxInvoice &&
+            placeOfSupply &&
+            `Place of supply: ${GST_STATES[placeOfSupply]} (${placeOfSupply})`,
+          isTaxInvoice && `Reverse charge: ${reverseCharge ? "Yes" : "No"}`,
+        ])}
+        {seller &&
+          renderParty("From", seller.businessName, [
+            showSellerAddress && seller.address,
+            showSellerAddress && cityLine(seller),
+            seller.gstin ? `GSTIN: ${seller.gstin}` : seller.pan && `PAN: ${seller.pan}`,
+            c.showPhone && seller.phone,
+            c.showEmail && seller.email,
+            c.showWebsite && c.website,
+          ])}
+      </div>
 
-          {/* Right: Seller (From) */}
-          <div className="text-right space-y-0.5">
-            {seller && (
-              <>
-                <h3 className="text-[8px] font-extrabold uppercase tracking-wider text-gray-500">
-                  From
-                </h3>
-                {seller.businessName && (
-                  <p className="font-bold text-[10px] capitalize text-gray-900">
-                    {seller.businessName}
-                  </p>
-                )}
-                {showSellerAddress && seller.address && (
-                  <p className="text-gray-700 leading-tight">{seller.address}</p>
-                )}
-                {showSellerAddress && (seller.city || seller.state || seller.pincode) && (
-                  <p className="text-gray-700 leading-tight">
-                    {[
-                      seller.city,
-                      seller.state
-                        ? seller.city
-                          ? `, ${seller.state}`
-                          : seller.state
-                        : "",
-                      seller.pincode ? ` - ${seller.pincode}` : "",
-                    ]
-                      .filter(Boolean)
-                      .join("")}
-                  </p>
-                )}
-                {seller.gstin && (
-                  <p className="text-gray-600 font-medium">
-                    GSTIN: {seller.gstin}
-                  </p>
-                )}
-                {!seller.gstin && seller.pan && (
-                  <p className="text-gray-600">PAN: {seller.pan}</p>
-                )}
-                {c.showPhone && seller.phone && (
-                  <p className="text-gray-600">Ph: {seller.phone}</p>
-                )}
-                {c.showEmail && seller.email && (
-                  <p className="text-gray-600">{seller.email}</p>
-                )}
-                {c.showWebsite && c.website && (
-                  <p className="text-gray-600">{c.website}</p>
-                )}
-              </>
+      <table className="mt-4 w-full border-collapse">
+        <thead>
+          <tr className={`${SMALL} text-left`}>
+            <th className={`py-1.5 pr-3 font-semibold ${firstCell}`} style={headCellStyle}>
+              Description
+            </th>
+            <th className={`${unitsBelow ? "w-[60px]" : "w-[44px]"} py-1.5 text-right font-semibold`} style={headCellStyle}>
+              Qty
+            </th>
+            <th className="w-[88px] py-1.5 pl-2 text-right font-semibold" style={headCellStyle}>
+              Price
+            </th>
+            {showGst && (
+              <th className="w-[40px] py-1.5 pl-2 text-right font-semibold" style={headCellStyle}>
+                GST
+              </th>
             )}
-          </div>
-        </div>
-
-        {/* Items Table */}
-        <div className="pt-1">
-          <table className="w-full border-collapse">
-            <thead>
-              <tr
-                className="text-left font-bold text-[9px] uppercase tracking-wider"
-                style={tableHeadStyle}
-              >
-                <th className={`py-1 ${isMinimal ? "pr-2" : "rounded-l px-2"}`} style={headCellStyle}>Description</th>
-                <th className="text-center py-1 w-14" style={headCellStyle}>Qty</th>
-                <th className="text-right py-1 w-20" style={headCellStyle}>Price</th>
-                {showGst && <th className="text-right py-1 w-12" style={headCellStyle}>GST</th>}
-                <th className={`w-20 py-1 text-right ${isMinimal ? "" : "rounded-r pr-2"}`} style={headCellStyle}>Total</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {items.map((item, index) => (
-                <tr key={index}>
-                  <td className={isMinimal ? "py-1 pr-2" : "px-2 py-1"}>
-                    <p className="font-semibold text-gray-900 text-[10px]">
-                      {item.name}
+            <th
+              className={`w-[96px] py-1.5 pl-2 text-right font-semibold ${lastCell}`}
+              style={headCellStyle}
+            >
+              Total
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((item, index) => (
+            <tr key={index} className="border-b border-gray-200 align-top">
+              <td className={`break-words py-1.5 pr-3 ${firstCell}`}>
+                <p>
+                  <span className="font-semibold">{item.name}</span>
+                  {c.showHsn && item.hsnCode && (
+                    <span className={`${SMALL} text-gray-600`}> HSN/SAC {item.hsnCode}</span>
+                  )}
+                </p>
+                <div className={`${SMALL} text-gray-600`}>
+                  {item.description && <p className="whitespace-pre-line">{item.description}</p>}
+                  {c.showServiceDates && item.duration && item.startDate && item.endDate && (
+                    <p>
+                      {formatPeriod(item.startDate, item.endDate)} ({formatDuration(item.duration)})
                     </p>
-                    {item.description && (
-                      <p className="text-[8px] text-gray-500 whitespace-pre-line mt-0.5">
-                        {item.description}
-                      </p>
-                    )}
-                    {c.showServiceDates && item.duration && item.startDate && item.endDate && (
-                      <p className="mt-0.5 text-[8px] text-gray-600">
-                        Service period: {formatPeriod(item.startDate, item.endDate)} (
-                        {formatDuration(item.duration)})
-                      </p>
-                    )}
-                    {item.includes && item.includes.length > 0 && (
-                      <ul className="mt-0.5 text-[8px] text-gray-600 leading-snug">
-                        {item.includes.map(toIncludedItem).map((entry, i) => (
-                          <li key={i}>
-                            • {entry.name}
-                            {c.showServiceDates && entry.startDate && entry.endDate &&
-                              `: ${formatPeriod(entry.startDate, entry.endDate)}`}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    {c.showHsn && item.hsnCode && (
-                      <p className="text-[8px] text-gray-500 mt-0.5">
-                        HSN/SAC: {item.hsnCode}
-                      </p>
-                    )}
-                  </td>
-                  <td className="text-center py-1 align-top text-gray-800 text-[10px]">
-                    {item.quantity}
-                    {item.unit && <span className="text-[8px] text-gray-500"> {item.unit}</span>}
-                  </td>
-                  <td className="text-right py-1 align-top text-gray-800 text-[10px]">
-                    {formatCurrency(item.price)}
-                  </td>
-                  {showGst && (
-                    <td className="text-right py-1 align-top text-gray-800 text-[10px]">
-                      {item.gst}%
-                    </td>
                   )}
-                  <td className={`text-right py-1 align-top font-semibold text-gray-900 text-[10px] ${isMinimal ? "" : "pr-2"}`}>
-                    {formatCurrency(item.total)}
-                  </td>
-                </tr>
-              ))}
+                  {item.includes && item.includes.length > 0 && (
+                    <ul>
+                      {item.includes.map(toIncludedItem).map((entry, i) => (
+                        <li key={i}>
+                          • {entry.name}
+                          {c.showServiceDates && entry.startDate && entry.endDate &&
+                            `: ${formatPeriod(entry.startDate, entry.endDate)}`}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </td>
+              <td className="py-1.5 text-right">
+                {item.quantity}
+                {item.unit && (
+                  <span className={`${SMALL} text-gray-600 ${unitsBelow ? "block break-words" : ""}`}>
+                    {" "}
+                    {item.unit}
+                  </span>
+                )}
+              </td>
+              <td className="whitespace-nowrap py-1.5 pl-2 text-right">{formatCurrency(item.price)}</td>
+              {showGst && <td className="py-1.5 pl-2 text-right">{item.gst}%</td>}
+              <td className={`whitespace-nowrap py-1.5 pl-2 text-right font-semibold ${lastCell}`}>
+                {formatCurrency(item.total)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
 
-              {/* Discount line item */}
-              {discountAmount > 0 && (
-                <tr className="bg-red-50/30">
-                  <td className={isMinimal ? "py-1 pr-2" : "px-2 py-1"}>
-                    <p className="font-semibold text-red-600 text-[10px]">
-                      Discount: {discountName || "Discount"}
-                    </p>
-                    {discountDescription && (
-                      <p className="text-[8px] text-red-500/80 whitespace-pre-line mt-0.5">
-                        {discountDescription}
-                      </p>
-                    )}
-                  </td>
-                  <td className="text-center py-1 align-top text-[10px] text-red-600">
-                    -
-                  </td>
-                  <td className="text-right py-1 align-top text-[10px] text-red-600">
-                    {discountType === "percentage" ? `${discountValue}%` : "Flat"}
-                  </td>
-                  {showGst && (
-                    <td className="text-right py-1 align-top text-[10px] text-red-600">-</td>
-                  )}
-                  <td className={`text-right py-1 align-top font-semibold text-[10px] text-red-600 ${isMinimal ? "" : "pr-2"}`}>
-                    -{formatCurrency(discountAmount)}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Payment details, notes and totals */}
-        <div
-          data-pdf-keep
-          className="flex justify-between items-start border-t border-gray-200 pt-1.5"
-        >
-          {/* Left: payment details and notes */}
-          <div className="w-1/2 pr-6 space-y-1">
-            {(shownPaymentDetails.length > 0 || payQr) && (
-              <div className={isMinimal ? "py-1.5" : "p-1.5"}>
-                <h4 className="font-bold text-[8px] uppercase tracking-wider text-gray-500 mb-0.5">
-                  Payment Details
-                </h4>
-                <div className="flex items-start gap-3">
-                  {payQr && (
-                    <div className="shrink-0 pt-0.5 text-center">
-                      <img src={payQr} alt="QR code to pay with UPI" width={68} height={68} />
-                      <p className="pt-0.5 text-[8px] text-gray-600">Scan to pay</p>
-                    </div>
-                  )}
-                  <div className="min-w-0">
-                    {shownPaymentDetails.map(([label, value]) => (
-                      <p key={label} className="break-words text-[8px] leading-snug text-gray-700">
-                        {label}: <span className="font-semibold">{value}</span>
-                      </p>
-                    ))}
+      <div data-pdf-keep className="mt-3 grid grid-cols-2 gap-x-4">
+        <div className="min-w-0">
+          {(shownPaymentDetails.length > 0 || payQr) && (
+            <>
+              <h4 className={LABEL}>Payment details</h4>
+              <div className="mt-1 flex items-start gap-3">
+                {payQr && (
+                  <div className="shrink-0 text-center">
+                    <img src={payQr} alt="QR code to pay with UPI" width={76} height={76} />
+                    <p className={`mt-0.5 ${SMALL} text-gray-600`}>Scan to pay</p>
                   </div>
+                )}
+                <div className={`min-w-0 break-words ${SMALL}`}>
+                  {shownPaymentDetails.map(([label, value]) => (
+                    <p key={value}>
+                      {label && <span className="text-gray-600">{label} </span>}
+                      <span className="font-medium">{value}</span>
+                    </p>
+                  ))}
                 </div>
               </div>
-            )}
-            {notes && (
-              <div className="p-1.5">
-                <h4 className="font-bold text-[8px] uppercase tracking-wider text-gray-500 mb-0.5">
-                  Notes
-                </h4>
-                <p className="whitespace-pre-wrap text-[8px] text-gray-700 leading-tight">
-                  {notes}
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Right: Totals */}
-          <div className="w-2/5 text-[9px] space-y-0.5">
-            <div className="flex justify-between text-gray-500">
-              <span>Subtotal</span>
-              <span>{formatCurrency(subtotal)}</span>
-            </div>
-            {discountAmount > 0 && (
-              <div className="flex justify-between text-red-600">
-                <span>Discount</span>
-                <span>-{formatCurrency(discountAmount)}</span>
-              </div>
-            )}
-            {discountAmount > 0 && showGst && (
-              <div className="flex justify-between text-gray-500">
-                <span>Taxable Value</span>
-                <span>{formatCurrency(subtotal - discountAmount)}</span>
-              </div>
-            )}
-            {taxLines.map(([label, amount]) => (
-              <div key={label} className="flex justify-between text-gray-500">
-                <span>{label}</span>
-                <span>{formatCurrency(amount)}</span>
-              </div>
-            ))}
-            <div
-              className={`flex justify-between text-[10px] font-bold text-gray-900 ${
-                isModern ? "-mx-1.5 rounded px-1.5 py-1" : "border-t border-gray-300 pt-0.5"
-              }`}
-              style={isModern ? { backgroundColor: brand.tint } : undefined}
-            >
-              <span>Grand Total</span>
-              <span>{formatCurrency(grandTotal)}</span>
-            </div>
-            {c.showAmountInWords && grandTotal > 0 && (
-              <p className="pt-0.5 text-[8px] leading-snug text-gray-600">
-                {amountInWords(grandTotal)}
-              </p>
-            )}
-            {reverseCharge && (
-              <p className="pt-0.5 text-[8px] text-gray-600">
-                GST is payable by the customer under reverse charge.
-              </p>
-            )}
-          </div>
+            </>
+          )}
         </div>
 
-        {c.showTerms && customField?.trim() && (
-          <div data-pdf-keep className="rounded border border-gray-200 px-2 py-1.5">
-            <h4 className="mb-0.5 text-[8px] font-bold uppercase tracking-wider text-gray-500">
-              Terms &amp; Conditions
-            </h4>
-            <p className="whitespace-pre-wrap text-[8px] leading-snug text-gray-700">
-              {customField.trim()}
+        <div className={`min-w-0 ${lastCell}`}>
+          {totalLines.map(([label, value]) => (
+            <div key={label} className="flex justify-between gap-3 py-0.5 leading-snug">
+              <span className="min-w-0 break-words text-gray-600">{label}</span>
+              <span className="whitespace-nowrap">{value}</span>
+            </div>
+          ))}
+          {discountAmount > 0 && discountDescription && (
+            <p className={`whitespace-pre-line ${SMALL} text-gray-600`}>{discountDescription}</p>
+          )}
+          <div
+            className={`mt-1.5 flex items-baseline justify-between gap-3 font-semibold ${
+              isModern ? "-mx-2.5 rounded px-2.5 py-2" : "pt-2"
+            }`}
+            style={
+              isModern
+                ? { backgroundColor: brand.tint }
+                : { borderTop: `1.5px solid ${isMinimal ? INK : brand.fill}` }
+            }
+          >
+            <span className="text-[13px]">Grand total</span>
+            <span className="whitespace-nowrap text-lg leading-tight" style={{ color: isModern ? INK : accent }}>
+              {formatCurrency(grandTotal)}
+            </span>
+          </div>
+          {c.showAmountInWords && grandTotal > 0 && (
+            <p className={`mt-1 text-right [text-wrap:balance] ${SMALL} text-gray-600`}>
+              {amountInWords(grandTotal)}
             </p>
+          )}
+          {reverseCharge && (
+            <p className={`mt-1 text-right [text-wrap:balance] ${SMALL} text-gray-600`}>
+              GST is payable by the customer under reverse charge.
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* Notes, terms, signature and footer sit at the bottom of the page */}
+      <div className="mt-auto space-y-3 pt-4">
+        {(notes || terms || hasSignature) && (
+          <div data-pdf-keep className="flex items-end justify-between gap-6">
+            <div className="min-w-0 flex-1 space-y-2 self-start break-words">
+              {[
+                ["Notes", notes],
+                ["Terms & Conditions", terms],
+              ].map(
+                ([label, text]) =>
+                  text && (
+                    <div key={label as string}>
+                      <h4 className={LABEL}>{label}</h4>
+                      <p className={`mt-0.5 whitespace-pre-wrap ${SMALL} text-gray-700`}>{text}</p>
+                    </div>
+                  )
+              )}
+            </div>
+            {hasSignature && (
+              <div className={`w-[38%] shrink-0 text-center ${SMALL} text-gray-600`}>
+                <p>For {seller?.businessName || c.businessName}</p>
+                <div className="flex h-10 items-center justify-center">
+                  {c.signatureUrl && (
+                    <img src={c.signatureUrl} alt="Signature" className="max-h-10 max-w-full object-contain" />
+                  )}
+                </div>
+                <p className="border-t border-gray-400 pt-1">Authorised Signatory</p>
+              </div>
+            )}
           </div>
         )}
-
-        {/* Signature and footer sit at the bottom of the page */}
-        <div className="!mt-auto">
-          {/* Signature: needed on tax invoices, optional otherwise */}
-          {c.showSignature && (isTaxInvoice || c.signatureUrl) && (
-            <div data-pdf-keep className="flex justify-end pt-2">
-              <div className="w-2/5 text-center text-[8px] text-gray-600">
-                <p>For {seller?.businessName || c.businessName}</p>
-                <div className="flex h-9 items-center justify-center">
-                  {c.signatureUrl && (
-                    <img src={c.signatureUrl} alt="Signature" className="max-h-9 max-w-full object-contain" />
-                  )}
-                </div>
-                <p className="border-t border-gray-300 pt-0.5">Authorised Signatory</p>
-              </div>
-            </div>
-          )}
-
-          {/* Footer Section */}
-          {renderFooter()}
-        </div>
+        {renderFooter()}
+      </div>
     </>
   );
 
-  // Always laid out at A5 size: FitSheet shrinks it on screen, and the PDF and
+  // Laid out at SHEET_WIDTH_MM: FitSheet shrinks it on screen, and the PDF and
   // print enlarge it for A4.
   const page = (
     <div
       ref={invoiceRef}
       data-paper={paper}
-      className="box-border flex min-h-[210mm] w-[148mm] flex-col space-y-2 bg-white p-6 text-[11px] text-black shadow-md print:shadow-none"
+      className="box-border flex flex-col bg-white p-[7.5mm] text-xs leading-normal text-gray-900 shadow-md print:shadow-none"
+      style={{ width: `${SHEET_WIDTH_MM[paper]}mm`, minHeight: `${SHEET_HEIGHT_MM[paper]}mm` }}
     >
       {sheet}
     </div>
@@ -766,7 +620,7 @@ export function InvoicePreview({
         </div>
       }
     >
-      <FitSheet>{page}</FitSheet>
+      <FitSheet paper={paper}>{page}</FitSheet>
     </PreviewDesk>
   );
 }

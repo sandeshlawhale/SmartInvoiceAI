@@ -35,6 +35,14 @@ export interface InvoiceDesign {
   socialLinks: string;
 }
 
+/**
+ * The size sheets are laid out at. A5 is laid out at its real size. A4 is laid
+ * out a little smaller than the paper and enlarged by 1.2 in PDFs and prints,
+ * which gives larger text and still more room than A5.
+ */
+export const SHEET_WIDTH_MM = { a4: 175, a5: 148 };
+export const SHEET_HEIGHT_MM = { a4: 247.5, a5: 210 };
+
 export const DEFAULT_DESIGN: InvoiceDesign = {
   logoUrl: "",
   signatureUrl: "",

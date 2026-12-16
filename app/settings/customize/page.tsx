@@ -234,7 +234,7 @@ export default function CustomizeInvoicePage() {
     brandColors(design.primaryColor).text.toLowerCase() !== design.primaryColor.toLowerCase();
 
   const sheet = (
-    <FitSheet>
+    <FitSheet paper={design.paperSize}>
       <InvoicePreview {...sample} customization={design} showActions={false} />
     </FitSheet>
   );
@@ -295,7 +295,7 @@ export default function CustomizeInvoicePage() {
                   options={TEMPLATES.map((template) => ({
                     ...template,
                     sketch: (
-                      <FitSheet>
+                      <FitSheet paper={design.paperSize}>
                         <InvoicePreview
                           {...sample}
                           customization={{ ...design, template: template.value }}
