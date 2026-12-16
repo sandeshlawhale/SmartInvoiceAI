@@ -11,7 +11,7 @@ import {
 } from "@/components/customize/design-fields";
 import { InvoicePreview } from "@/components/invoice-preview";
 import { FitSheet } from "@/components/invoice/fit-sheet";
-import { PreviewDesk } from "@/components/invoice/preview-desk";
+import { WholeSheet } from "@/components/invoice/whole-sheet";
 import { DashboardLayout } from "@/components/layout/dashboard-layout";
 import { Button } from "@/components/ui/button";
 import { CollapsibleCard } from "@/components/ui/collapsible-card";
@@ -30,7 +30,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useInvoiceDesign } from "@/hooks/use-invoice-design";
 import { useToast } from "@/hooks/use-toast";
 import { DEFAULT_DESIGN, type InvoiceDesign, brandColors } from "@/lib/invoice-design";
-import { sampleInvoice } from "@/lib/sample-invoice";
+import { sampleDesign, sampleInvoice } from "@/lib/sample-invoice";
 import type { Seller } from "@/types";
 
 type BooleanKey = {
@@ -233,16 +233,13 @@ export default function CustomizeInvoicePage() {
   const colorAdjusted =
     brandColors(design.primaryColor).text.toLowerCase() !== design.primaryColor.toLowerCase();
 
-  const sheet = (
-    <FitSheet paper={design.paperSize}>
-      <InvoicePreview {...sample} customization={design} showActions={false} />
-    </FitSheet>
-  );
+  const shownDesign = sampleDesign(design);
+  const sheet = <InvoicePreview {...sample} customization={shownDesign} showActions={false} />;
 
   return (
     <DashboardLayout>
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="min-w-0 space-y-5">
+      <div className="flex items-start gap-5">
+        <div className="min-w-0 flex-1 space-y-5">
           {(sellers.length > 1 || ownDesigns.length > 0) && (
             <div className="space-y-3 rounded-xl border bg-card p-5">
               <div className="space-y-2">
@@ -298,7 +295,7 @@ export default function CustomizeInvoicePage() {
                       <FitSheet paper={design.paperSize}>
                         <InvoicePreview
                           {...sample}
-                          customization={{ ...design, template: template.value }}
+                          customization={{ ...shownDesign, template: template.value }}
                           showActions={false}
                         />
                       </FitSheet>
@@ -407,12 +404,10 @@ export default function CustomizeInvoicePage() {
                     placeholder="www.yourcompany.com"
                   />
                 </div>
-                {design.website && (
-                  <div className="mt-2 divide-y">
-                    {row("showWebsite", "Website with your details")}
-                    {row("showWebsiteFooter", "Website in the footer")}
-                  </div>
-                )}
+                <div className="mt-2 divide-y">
+                  {row("showWebsite", "Website with your details")}
+                  {row("showWebsiteFooter", "Website in the footer")}
+                </div>
               </CollapsibleCard>
 
               <CollapsibleCard title="Page and content" icon={FileText} {...section("content")}>
@@ -527,12 +522,14 @@ export default function CustomizeInvoicePage() {
           </div>
         </div>
 
-        <PreviewDesk
-          className="max-xl:hidden xl:sticky xl:top-[84px] xl:max-h-[calc(100vh-100px)] xl:overflow-y-auto"
-          aside={<span className="text-[13px] text-muted-foreground">Sample invoice</span>}
+        {/* As tall as the window allows; the settings get the width that is left */}
+        <WholeSheet
+          label="Invoice preview"
+          className="max-xl:hidden xl:sticky xl:top-[84px] xl:h-[calc(100vh-100px)]"
+          maxShare={0.5}
         >
           {sheet}
-        </PreviewDesk>
+        </WholeSheet>
       </div>
 
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
@@ -540,7 +537,9 @@ export default function CustomizeInvoicePage() {
           <DialogHeader>
             <DialogTitle>Sample invoice</DialogTitle>
           </DialogHeader>
-          <div className="flex justify-center rounded-lg bg-desk p-2 sm:p-4">{sheet}</div>
+          <div className="flex justify-center">
+            <WholeSheet className="h-[min(calc(90dvh-110px),140vw)]">{sheet}</WholeSheet>
+          </div>
         </DialogContent>
       </Dialog>
 
