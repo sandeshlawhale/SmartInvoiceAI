@@ -103,7 +103,7 @@ export default function ReportsPage() {
         <StatGrid
           stats={[
             { label: "Total Invoices", value: stats?.totalInvoices || 0, icon: FileText },
-            { label: "Total Sales", value: formatCurrency(stats?.totalSales || 0), icon: IndianRupee },
+            { label: "Total Received", value: formatCurrency(stats?.totalSales || 0), icon: IndianRupee },
             { label: "Monthly Sales", value: formatCurrency(stats?.monthlySales || 0), icon: TrendingUp },
           ]}
         />

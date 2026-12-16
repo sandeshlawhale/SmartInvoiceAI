@@ -21,7 +21,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { cn, formatCurrency, formatPhoneNumber } from "@/lib/utils";
 import { ChevronRight, Plus, Trash2, Sparkles } from "lucide-react";
-import type { Customer, Duration, IncludedEntry, Product, InvoiceItem, Seller } from "@/types";
+import type { Customer, Duration, IncludedEntry, Invoice, Payment, PaymentPart, Product, InvoiceItem, Seller } from "@/types";
 import { CollapsibleCard } from "@/components/ui/collapsible-card";
 import { IconAction } from "@/components/ui/icon-action";
 import { PageIntro } from "@/components/layout/list-page";
@@ -31,9 +31,11 @@ import { CustomerDialog } from "@/components/customers/customer-dialog";
 import { ProductFormDialog } from "@/components/products/product-form-dialog";
 import { ProductNameInput } from "@/components/invoice/product-name-input";
 import { IncludedItems } from "@/components/invoice/included-items";
+import { PaymentPlanFields } from "@/components/invoice/payment-plan-fields";
 import { PeriodFields } from "@/components/invoice/period-fields";
 import { calculateInvoiceTotals, calculateLineTotal } from "@/lib/invoice-totals";
 import { GST_STATE_LIST, GST_STATES, resolveGst } from "@/lib/gst";
+import { paymentPlanError } from "@/lib/payments";
 import { UNITS, normalizeName } from "@/lib/product-utils";
 import { cleanIncludes, parseDuration, productIncludes, resolveItemPeriods, unlinkDefaultDates } from "@/lib/service-period";
 import { useModalStore } from "@/store/useModalStore";
@@ -106,7 +108,10 @@ function InvoiceGeneratorContent() {
     initial: Partial<Product>;
   } | null>(null);
   const [customField, setCustomField] = useState("");
-  const [status, setStatus] = useState<string>("draft");
+  const [status, setStatus] = useState<Invoice["status"]>("draft");
+  // Empty: everything is paid at once
+  const [paymentPlan, setPaymentPlan] = useState<PaymentPart[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
   const [latestDesign, setLatestDesign] = useState<InvoiceDesign | null>(null);
   // Invoices that were sent keep the design they were saved with
   const [keptDesign, setKeptDesign] = useState<InvoiceDesign | null>(null);
@@ -120,6 +125,7 @@ function InvoiceGeneratorContent() {
 
   // Optional sections that can be folded away
   const [discountOpen, setDiscountOpen] = useState(false);
+  const [paymentOpen, setPaymentOpen] = useState(true);
   const [termsOpen, setTermsOpen] = useState(true);
 
   useEffect(() => {
@@ -182,6 +188,8 @@ function InvoiceGeneratorContent() {
         setNotes(invoice.notes || "");
         setCustomField(invoice.customField || "");
         setStatus(invoice.status || "draft");
+        setPaymentPlan(invoice.paymentPlan || []);
+        setPayments(invoice.payments || []);
         if (invoice.status !== "draft") {
           const designRes = await fetch(`/api/invoices/${id}/design`);
           if (designRes.ok) setKeptDesign(await designRes.json());
@@ -512,6 +520,13 @@ function InvoiceGeneratorContent() {
       return;
     }
 
+    const planError = paymentPlanError(paymentPlan);
+    if (planError) {
+      setPaymentOpen(true);
+      toast({ title: "Error", description: planError, variant: "destructive" });
+      return;
+    }
+
     setSaving(true);
     try {
       const url = invoiceId ? `/api/invoices/${invoiceId}` : "/api/invoices";
@@ -541,6 +556,7 @@ function InvoiceGeneratorContent() {
           invoiceDate,
           dueDate,
           status,
+          paymentPlan,
           notes,
           customField,
           discountName,
@@ -570,6 +586,7 @@ function InvoiceGeneratorContent() {
           setChosenPlaceOfSupply("");
           setReverseCharge(false);
           setStatus("draft");
+          setPaymentPlan([]);
           setDueDate("");
           setNotes("");
           setAiInput("");
@@ -711,13 +728,17 @@ function InvoiceGeneratorContent() {
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="invoice-status">Status</Label>
-                    <Select value={status} onValueChange={setStatus}>
+                    <Select value={status} onValueChange={(value: Invoice["status"]) => setStatus(value)}>
                       <SelectTrigger id="invoice-status">
                         <SelectValue placeholder="Select status" />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="draft">Draft</SelectItem>
                         <SelectItem value="sent">Sent</SelectItem>
+                        {/* Comes from recorded payments, so it can't be picked here */}
+                        {status === "partial" && (
+                          <SelectItem value="partial">Partially paid</SelectItem>
+                        )}
                         <SelectItem value="paid">Paid</SelectItem>
                         <SelectItem value="overdue">Overdue</SelectItem>
                         <SelectItem value="cancelled">Cancelled</SelectItem>
@@ -1052,6 +1073,15 @@ function InvoiceGeneratorContent() {
               </div>
             </CollapsibleCard>
 
+            <CollapsibleCard title="Payment" open={paymentOpen} onOpenChange={setPaymentOpen}>
+              <PaymentPlanFields
+                value={paymentPlan}
+                onChange={setPaymentPlan}
+                grandTotal={grandTotal}
+                isRegistered={isRegistered}
+              />
+            </CollapsibleCard>
+
             <CollapsibleCard title="Terms and notes" open={termsOpen} onOpenChange={setTermsOpen}>
               <div className="space-y-4">
                 <div className="space-y-2">
@@ -1135,6 +1165,9 @@ function InvoiceGeneratorContent() {
               subtotal={subtotal}
               totalGst={totalGst}
               grandTotal={grandTotal}
+              status={status}
+              paymentPlan={paymentPlan}
+              payments={payments}
               notes={notes}
               customField={customField}
               discountName={discountName}

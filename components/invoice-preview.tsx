@@ -16,7 +16,8 @@ import {
   SHEET_WIDTH_MM,
   brandColors,
 } from "@/lib/invoice-design";
-import type { Duration, IncludedEntry } from "@/types";
+import { getPaymentState } from "@/lib/payments";
+import type { Duration, IncludedEntry, Invoice } from "@/types";
 import { IconAction } from "@/components/ui/icon-action";
 import { FitSheet } from "@/components/invoice/fit-sheet";
 import { PreviewDesk } from "@/components/invoice/preview-desk";
@@ -73,6 +74,10 @@ interface InvoicePreviewProps {
   subtotal?: number;
   totalGst?: number;
   grandTotal?: number;
+  /** A paid invoice asks for nothing more */
+  status?: Invoice["status"];
+  paymentPlan?: Invoice["paymentPlan"];
+  payments?: Invoice["payments"];
   notes?: string;
   customField?: string;
   discountName?: string;
@@ -112,6 +117,9 @@ export function InvoicePreview({
   subtotal = 0,
   totalGst = 0,
   grandTotal = 0,
+  status,
+  paymentPlan,
+  payments = [],
   notes,
   customField,
   discountName,
@@ -234,12 +242,16 @@ export function InvoicePreview({
   const firstCell = isModern ? "pl-2.5" : "";
   const lastCell = isModern ? "pr-2.5" : "";
 
+  const payment = getPaymentState({ grandTotal, status, paymentPlan, payments });
+  // Once everything is paid, the schedule with its dates says it all
+  const showsAmountDue = !payment.isPaid && (payment.parts.length > 0 || payment.received > 0);
+
   const payLink = c.showUpiQr
     ? upiLink({
         upiId: seller?.upiId,
         name: seller?.accountHolder || seller?.businessName,
-        amount: grandTotal,
-        note: `Invoice ${invoiceNumber}`,
+        amount: payment.dueNow,
+        note: `Invoice ${invoiceNumber}${payment.current >= 0 ? ` part ${payment.current + 1}` : ""}`,
       })
     : null;
   const payQr = useMemo(() => payLink && qrImage(payLink), [payLink]);
@@ -497,71 +509,123 @@ export function InvoicePreview({
         </tbody>
       </table>
 
-      <div data-pdf-keep className="mt-3 grid grid-cols-2 gap-x-4">
-        <div className="min-w-0">
-          {(shownPaymentDetails.length > 0 || payQr) && (
-            <>
-              <h4 className={LABEL}>Payment details</h4>
-              <div className="mt-1 flex items-start gap-3">
-                {payQr && (
-                  <div className="shrink-0 text-center">
-                    <img src={payQr} alt="QR code to pay with UPI" width={76} height={76} />
-                    <p className={`mt-0.5 ${SMALL} text-gray-600`}>Scan to pay</p>
+      {/* Everything after the items sits at the bottom of the page, with the
+          free space above it */}
+      <div className="mt-auto space-y-4 pt-4">
+        <div data-pdf-keep className="grid grid-cols-2 gap-x-4">
+          <div className="min-w-0">
+            {(shownPaymentDetails.length > 0 || payQr) && (
+              <>
+                <h4 className={LABEL}>Payment details</h4>
+                <div className="mt-1 flex items-start gap-3">
+                  {payQr && (
+                    <div className="shrink-0 text-center">
+                      <img src={payQr} alt="QR code to pay with UPI" width={76} height={76} />
+                      <p className={`mt-0.5 ${SMALL} text-gray-600`}>Scan to pay</p>
+                    </div>
+                  )}
+                  <div className={`min-w-0 break-words ${SMALL}`}>
+                    {shownPaymentDetails.map(([label, value]) => (
+                      <p key={value}>
+                        {label && <span className="text-gray-600">{label} </span>}
+                        <span className="font-medium">{value}</span>
+                      </p>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          <div className={`min-w-0 ${lastCell}`}>
+            {totalLines.map(([label, value]) => (
+              <div key={label} className="flex justify-between gap-3 py-0.5 leading-snug">
+                <span className="min-w-0 break-words text-gray-600">{label}</span>
+                <span className="whitespace-nowrap">{value}</span>
+              </div>
+            ))}
+            {discountAmount > 0 && discountDescription && (
+              <p className={`whitespace-pre-line ${SMALL} text-gray-600`}>{discountDescription}</p>
+            )}
+            <div
+              className={`mt-1.5 flex items-baseline justify-between gap-3 font-semibold ${
+                isModern ? "-mx-2.5 rounded px-2.5 py-2" : "pt-2"
+              }`}
+              style={
+                isModern
+                  ? { backgroundColor: brand.tint }
+                  : { borderTop: `1.5px solid ${isMinimal ? INK : brand.fill}` }
+              }
+            >
+              <span className="text-[13px]">Grand total</span>
+              <span className="whitespace-nowrap text-lg leading-tight" style={{ color: isModern ? INK : accent }}>
+                {formatCurrency(grandTotal)}
+              </span>
+            </div>
+            {c.showAmountInWords && grandTotal > 0 && (
+              <p className={`mt-1 text-right [text-wrap:balance] ${SMALL} text-gray-600`}>
+                {amountInWords(grandTotal)}
+              </p>
+            )}
+            {showsAmountDue && (
+              <div className="mt-2">
+                {payment.received > 0 && (
+                  <div className="flex justify-between gap-3 py-0.5 leading-snug">
+                    <span className="text-gray-600">
+                      Received{payments.length === 1 && ` on ${formatDate(payments[0].date)}`}
+                    </span>
+                    <span className="whitespace-nowrap">-{formatCurrency(payment.received)}</span>
                   </div>
                 )}
-                <div className={`min-w-0 break-words ${SMALL}`}>
-                  {shownPaymentDetails.map(([label, value]) => (
-                    <p key={value}>
-                      {label && <span className="text-gray-600">{label} </span>}
-                      <span className="font-medium">{value}</span>
-                    </p>
-                  ))}
+                <div
+                  className={`mt-1 flex items-baseline justify-between gap-3 rounded px-2.5 py-1.5 font-semibold ${isModern ? "-mx-2.5" : ""}`}
+                  style={
+                    isModern
+                      ? { backgroundColor: brand.fill, color: brand.onFill }
+                      : { backgroundColor: isMinimal ? "#f3f4f6" : brand.tint }
+                  }
+                >
+                  <span className="text-[13px]">Amount due now</span>
+                  <span className="whitespace-nowrap text-base leading-tight">
+                    {formatCurrency(payment.dueNow)}
+                  </span>
                 </div>
               </div>
-            </>
-          )}
-        </div>
-
-        <div className={`min-w-0 ${lastCell}`}>
-          {totalLines.map(([label, value]) => (
-            <div key={label} className="flex justify-between gap-3 py-0.5 leading-snug">
-              <span className="min-w-0 break-words text-gray-600">{label}</span>
-              <span className="whitespace-nowrap">{value}</span>
-            </div>
-          ))}
-          {discountAmount > 0 && discountDescription && (
-            <p className={`whitespace-pre-line ${SMALL} text-gray-600`}>{discountDescription}</p>
-          )}
-          <div
-            className={`mt-1.5 flex items-baseline justify-between gap-3 font-semibold ${
-              isModern ? "-mx-2.5 rounded px-2.5 py-2" : "pt-2"
-            }`}
-            style={
-              isModern
-                ? { backgroundColor: brand.tint }
-                : { borderTop: `1.5px solid ${isMinimal ? INK : brand.fill}` }
-            }
-          >
-            <span className="text-[13px]">Grand total</span>
-            <span className="whitespace-nowrap text-lg leading-tight" style={{ color: isModern ? INK : accent }}>
-              {formatCurrency(grandTotal)}
-            </span>
+            )}
+            {reverseCharge && (
+              <p className={`mt-1 text-right [text-wrap:balance] ${SMALL} text-gray-600`}>
+                GST is payable by the customer under reverse charge.
+              </p>
+            )}
           </div>
-          {c.showAmountInWords && grandTotal > 0 && (
-            <p className={`mt-1 text-right [text-wrap:balance] ${SMALL} text-gray-600`}>
-              {amountInWords(grandTotal)}
-            </p>
-          )}
-          {reverseCharge && (
-            <p className={`mt-1 text-right [text-wrap:balance] ${SMALL} text-gray-600`}>
-              GST is payable by the customer under reverse charge.
-            </p>
-          )}
         </div>
-      </div>
 
-      {/* Notes, terms, signature and footer sit at the bottom of the page */}
-      <div className="mt-auto space-y-3 pt-4">
+        {payment.parts.length > 0 && (
+          <div data-pdf-keep className={`grid gap-x-4 gap-y-2 ${payment.parts.length % 3 === 0 || payment.parts.length === 5 ? "grid-cols-3" : "grid-cols-2"}`}>
+            <h4 className={`col-span-full -mb-1 ${LABEL}`}>
+              {payment.isPaid && !paymentPlan?.length ? "Payment" : "Payment schedule"}
+            </h4>
+            {payment.parts.map((part, index) => (
+              <div
+                key={index}
+                className={`min-w-0 break-words border-t pt-1 ${SMALL} text-gray-600`}
+                style={{ borderColor: part.state === "due" ? accent : "#d1d5db" }}
+              >
+                <p>
+                  {part.label}
+                  {part.percent < 100 && ` (${part.percent}%)`}
+                </p>
+                <p>
+                  <span className="font-semibold text-gray-900">{formatCurrency(part.amount)}</span>{" "}
+                  {part.state === "paid" && (part.paidOn ? `Paid on ${formatDate(part.paidOn)}` : "Paid")}
+                  {part.state === "due" && "Due now"}
+                  {part.state === "later" && "Later"}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+
         {(notes || terms || hasSignature) && (
           <div data-pdf-keep className="flex items-end justify-between gap-6">
             <div className="min-w-0 flex-1 space-y-2 self-start break-words">

@@ -1,6 +1,7 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
 import { DurationSchema } from "@/models/Product";
-import type { Duration, IncludedEntry } from "@/types";
+import { PAYMENT_METHODS } from "@/lib/payments";
+import type { Duration, IncludedEntry, Payment, PaymentPart } from "@/types";
 
 export interface IInvoiceItem {
   productId?: mongoose.Types.ObjectId;
@@ -59,7 +60,9 @@ export interface IInvoice extends Document {
   grandTotal: number;
   invoiceDate: Date;
   dueDate?: Date;
-  status: "draft" | "sent" | "paid" | "overdue" | "cancelled";
+  status: "draft" | "sent" | "partial" | "paid" | "overdue" | "cancelled";
+  paymentPlan: PaymentPart[];
+  payments: Payment[];
   notes?: string;
   customField?: string;
   discountName?: string;
@@ -131,6 +134,20 @@ const InvoiceItemSchema: Schema = new Schema(
   },
   { _id: false }
 );
+
+const PaymentPartSchema: Schema = new Schema(
+  {
+    label: { type: String, required: true },
+    percent: { type: Number, required: true, min: 0, max: 100 },
+  },
+  { _id: false }
+);
+
+const PaymentSchema: Schema = new Schema({
+  amount: { type: Number, required: true, min: 0.01 },
+  date: { type: Date, required: true },
+  method: { type: String, enum: PAYMENT_METHODS },
+});
 
 const InvoiceSchema: Schema = new Schema(
   {
@@ -240,8 +257,17 @@ const InvoiceSchema: Schema = new Schema(
     },
     status: {
       type: String,
-      enum: ["draft", "sent", "paid", "overdue", "cancelled"],
+      enum: ["draft", "sent", "partial", "paid", "overdue", "cancelled"],
       default: "draft",
+    },
+    // Empty when everything is paid at once
+    paymentPlan: {
+      type: [PaymentPartSchema],
+      default: [],
+    },
+    payments: {
+      type: [PaymentSchema],
+      default: [],
     },
     notes: {
       type: String,
@@ -282,6 +308,12 @@ const InvoiceSchema: Schema = new Schema(
 // Each seller (GSTIN) has its own number series
 InvoiceSchema.index({ userId: 1, sellerId: 1, invoiceNumber: 1 }, { unique: true });
 InvoiceSchema.index({ userId: 1, invoiceDate: -1 });
+
+// The dev server keeps models in memory when files change. An old one would
+// silently drop new fields, so it is replaced with the current one.
+if (process.env.NODE_ENV === "development" && mongoose.models.Invoice) {
+  mongoose.deleteModel("Invoice");
+}
 
 const Invoice: Model<IInvoice> =
   mongoose.models.Invoice || mongoose.model<IInvoice>("Invoice", InvoiceSchema);

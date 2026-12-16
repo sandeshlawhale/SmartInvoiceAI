@@ -130,6 +130,7 @@ export default function EmailSettingsPage() {
     { name: "{{invoiceNumber}}", desc: "Invoice ID", sample: "INV/26-27/001" },
     { name: "{{invoiceDate}}", desc: "Date of Issue", sample: formatDate("2026-12-15") },
     { name: "{{totalAmount}}", desc: "Grand Total", sample: formatCurrency(3150) },
+    { name: "{{amountDue}}", desc: "Amount To Pay Now", sample: formatCurrency(3150) },
     { name: "{{dueDate}}", desc: "Due Date", sample: formatDate("2026-12-30") },
   ];
 

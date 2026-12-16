@@ -28,18 +28,23 @@ export async function GET() {
       userId: session.user.id,
     });
 
-    // Total sales (sum of all paid invoices)
+    // Money received: the recorded payments, or all of an invoice marked as paid.
+    // Payments for invoices that were cancelled later are not counted.
     const totalSalesResult = await Invoice.aggregate([
       {
         $match: {
           userId: userId,
-          status: "paid",
+          status: { $ne: "cancelled" },
         },
       },
       {
         $group: {
           _id: null,
-          total: { $sum: "$grandTotal" },
+          total: {
+            $sum: {
+              $cond: [{ $eq: ["$status", "paid"] }, "$grandTotal", { $sum: "$payments.amount" }],
+            },
+          },
         },
       },
     ]);

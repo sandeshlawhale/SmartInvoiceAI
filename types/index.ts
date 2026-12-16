@@ -67,6 +67,20 @@ export interface InvoiceItem {
   includes?: IncludedEntry[];
 }
 
+/** One part of a split payment, e.g. 50% in advance */
+export interface PaymentPart {
+  label: string;
+  percent: number;
+}
+
+/** Money received for an invoice */
+export interface Payment {
+  _id?: string;
+  amount: number;
+  date: string | Date;
+  method?: string;
+}
+
 export interface Invoice {
   _id?: string;
   userId: string;
@@ -107,7 +121,10 @@ export interface Invoice {
   grandTotal: number;
   invoiceDate: string | Date;
   dueDate?: string | Date;
-  status: "draft" | "sent" | "paid" | "overdue" | "cancelled";
+  status: "draft" | "sent" | "partial" | "paid" | "overdue" | "cancelled";
+  /** Empty: everything is paid at once */
+  paymentPlan?: PaymentPart[];
+  payments?: Payment[];
   notes?: string;
   customField?: string;
   discountName?: string;

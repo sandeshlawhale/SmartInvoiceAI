@@ -8,6 +8,7 @@ import { formatPhoneNumber } from "@/lib/utils";
 import { calculateInvoiceTotals } from "@/lib/invoice-totals";
 import { prepareItems, toSellerDetails } from "@/lib/invoice-input";
 import { resolveGst } from "@/lib/gst";
+import { paymentPlanError, preparePaymentPlan, statusFromPayments, sumPayments } from "@/lib/payments";
 import { invoiceNumberError, isDuplicateKeyError } from "@/lib/invoice-number";
 import { keepCurrentDesign } from "@/lib/design-store";
 import { addMissingProducts } from "@/lib/sync-products";
@@ -110,6 +111,15 @@ export async function PUT(
       invoice.dueDate = body.dueDate ? new Date(body.dueDate) : undefined;
     }
 
+    if (body.paymentPlan !== undefined) {
+      const paymentPlan = preparePaymentPlan(body.paymentPlan);
+      const planError = paymentPlanError(paymentPlan);
+      if (planError) {
+        return NextResponse.json({ error: planError }, { status: 400 });
+      }
+      invoice.set("paymentPlan", paymentPlan);
+    }
+
     if (body.sellerId) {
       const seller = await Seller.findOne({ _id: body.sellerId, userId });
       if (!seller) {
@@ -153,8 +163,20 @@ export async function PUT(
         invoice.discountValue,
         tax
       );
+      const received = sumPayments(invoice.payments);
+      if (received > grandTotal) {
+        return NextResponse.json(
+          { error: `The new total is less than the ₹${received} already received` },
+          { status: 400 }
+        );
+      }
+      // With a new total, "paid" has to be worked out again from the payments
+      if (received > 0 && grandTotal !== invoice.grandTotal && invoice.status === "paid") {
+        invoice.status = "sent";
+      }
       invoice.set({ subtotal, totalGst, grandTotal });
     }
+    invoice.status = statusFromPayments(invoice.status, invoice.grandTotal, invoice.payments);
 
     if (takesCurrentDesign) {
       invoice.set("designId", await keepCurrentDesign(session.user, invoice.sellerId));

@@ -19,12 +19,14 @@ import { IconAction } from "@/components/ui/icon-action";
 import { Label } from "@/components/ui/label";
 import { EmptyRow, ListSkeleton, PageIntro } from "@/components/layout/list-page";
 import { CreateInvoiceButton } from "@/components/invoice/create-invoice-button";
-import { INVOICE_STATUSES, StatusSelect } from "@/components/invoice/status-badge";
+import { PaymentDialog } from "@/components/invoice/payment-dialog";
+import { INVOICE_STATUSES, StatusSelect, statusName } from "@/components/invoice/status-badge";
 import { fillEmailTemplate } from "@/lib/email-template";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
-import { Eye, Edit, Trash2, Download, Mail, Paperclip, Search } from "lucide-react";
+import { Eye, Edit, Trash2, Download, IndianRupee, Mail, Paperclip, Search } from "lucide-react";
 import type { Invoice, Seller } from "@/types";
+import { getPaymentState } from "@/lib/payments";
 import { createInvoicePdf } from "@/lib/invoice-pdf";
 
 import {
@@ -47,6 +49,7 @@ export default function InvoiceTrackerPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [paymentInvoice, setPaymentInvoice] = useState<Invoice | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [invoiceToDelete, setInvoiceToDelete] = useState<string | null>(null);
   const [downloadingInvoice, setDownloadingInvoice] = useState<Invoice | null>(null);
@@ -189,6 +192,7 @@ export default function InvoiceTrackerPage() {
           "{{invoiceNumber}}": invoice.invoiceNumber,
           "{{invoiceDate}}": formatDate(invoice.invoiceDate),
           "{{totalAmount}}": formatCurrency(invoice.grandTotal),
+          "{{amountDue}}": formatCurrency(getPaymentState(invoice).dueNow),
           "{{dueDate}}": invoice.dueDate ? formatDate(invoice.dueDate) : "",
         };
 
@@ -300,7 +304,15 @@ export default function InvoiceTrackerPage() {
     }
   };
 
+  const replaceInvoice = (updated: Invoice) =>
+    setInvoices((prev) => prev.map((inv) => (inv._id === updated._id ? updated : inv)));
+
   const handleStatusChange = async (id: string, newStatus: string) => {
+    // "Partially paid" needs to know how much was paid
+    if (newStatus === "partial") {
+      setPaymentInvoice(invoices.find((inv) => inv._id === id) || null);
+      return;
+    }
     try {
       // Optimistic update
       setInvoices(invoices.map(inv => inv._id === id ? { ...inv, status: newStatus as Invoice['status'] } : inv));
@@ -314,6 +326,8 @@ export default function InvoiceTrackerPage() {
       if (!response.ok) {
         throw new Error("Failed to update status");
       }
+      // Recorded payments can lead to another status than the one chosen
+      replaceInvoice(await response.json());
 
       toast({
         title: "Success",
@@ -356,6 +370,9 @@ export default function InvoiceTrackerPage() {
     subtotal: invoice.subtotal,
     totalGst: invoice.totalGst,
     grandTotal: invoice.grandTotal,
+    status: invoice.status,
+    paymentPlan: invoice.paymentPlan,
+    payments: invoice.payments,
     notes: invoice.notes,
     customField: invoice.customField,
     discountName: invoice.discountName,
@@ -407,13 +424,13 @@ export default function InvoiceTrackerPage() {
                   aria-pressed={statusFilter === status}
                   onClick={() => setStatusFilter(status)}
                   className={cn(
-                    "h-8 whitespace-nowrap rounded-lg px-3 text-[13px] font-medium capitalize transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:h-11",
+                    "h-8 whitespace-nowrap rounded-lg px-3 text-[13px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:h-11",
                     statusFilter === status
                       ? "bg-info-bg text-info"
                       : "text-muted-foreground hover:bg-muted"
                   )}
                 >
-                  {status}
+                  {statusName(status)}
                   <span className="ml-1.5 tabular-nums">{countFor(status)}</span>
                 </button>
               ))}
@@ -463,6 +480,11 @@ export default function InvoiceTrackerPage() {
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-right font-semibold tabular-nums">
                       {formatCurrency(invoice.grandTotal)}
+                      {invoice.status === "partial" && (
+                        <span className="block text-xs font-normal text-muted-foreground">
+                          {formatCurrency(getPaymentState(invoice).balance)} left
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-right tabular-nums text-muted-foreground">
                       {formatCurrency(invoice.totalGst)}
@@ -494,6 +516,9 @@ export default function InvoiceTrackerPage() {
                       <div className="flex justify-end gap-0.5">
                         <IconAction icon={Eye} label="Preview Invoice" onClick={() => handlePreview(invoice)} />
                         <IconAction icon={Edit} label="Edit Invoice" onClick={() => handleEdit(invoice._id!)} />
+                        {invoice.status !== "cancelled" && (
+                          <IconAction icon={IndianRupee} label="Record payment" onClick={() => setPaymentInvoice(invoice)} />
+                        )}
                         <IconAction icon={Download} label="Download PDF" onClick={() => handleDownload(invoice)} />
                         <IconAction icon={Mail} label="Send Email" onClick={() => handleSendEmailClick(invoice)} />
                         <IconAction icon={Trash2} label="Delete Invoice" danger onClick={() => handleDeleteClick(invoice._id!)} />
@@ -521,6 +546,15 @@ export default function InvoiceTrackerPage() {
             {selectedInvoice && <InvoicePreview {...getPreviewProps(selectedInvoice)} />}
           </DialogContent>
         </Dialog>
+
+        <PaymentDialog
+          invoice={paymentInvoice}
+          onClose={() => setPaymentInvoice(null)}
+          onSaved={(updated) => {
+            replaceInvoice(updated);
+            setPaymentInvoice(updated);
+          }}
+        />
 
         <ConfirmDialog
           open={isDeleteDialogOpen}

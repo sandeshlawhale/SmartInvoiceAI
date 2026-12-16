@@ -9,6 +9,8 @@ import { formatPhoneNumber } from "@/lib/utils";
 import { calculateInvoiceTotals } from "@/lib/invoice-totals";
 import { InvoiceItemInput, prepareItems, toSellerDetails } from "@/lib/invoice-input";
 import { resolveGst } from "@/lib/gst";
+import { paymentPlanError, preparePaymentPlan, statusFromPayments } from "@/lib/payments";
+import type { Invoice as InvoiceData, PaymentPart } from "@/types";
 import { invoiceNumberError, isDuplicateKeyError, nextInvoiceNumber } from "@/lib/invoice-number";
 import { keepCurrentDesign } from "@/lib/design-store";
 import { addMissingProducts } from "@/lib/sync-products";
@@ -31,7 +33,8 @@ interface InvoiceRequestBody {
   reverseCharge?: boolean;
   invoiceDate?: string;
   dueDate?: string;
-  status?: string;
+  status?: InvoiceData["status"];
+  paymentPlan?: PaymentPart[];
   notes?: string;
   customField?: string;
   items: InvoiceItemInput[];
@@ -119,6 +122,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: numberError }, { status: 400 });
     }
 
+    const paymentPlan = preparePaymentPlan(body.paymentPlan);
+    const planError = paymentPlanError(paymentPlan);
+    if (planError) {
+      return NextResponse.json({ error: planError }, { status: 400 });
+    }
+
     const items = prepareItems(body.items, tax, body.invoiceDate || undefined);
     const { subtotal, totalGst, grandTotal } = calculateInvoiceTotals(
       items,
@@ -141,7 +150,8 @@ export async function POST(request: NextRequest) {
       customerShippingAddress: body.customerShippingAddress,
       invoiceDate: body.invoiceDate || undefined,
       dueDate: body.dueDate || undefined,
-      status: body.status || "draft",
+      status: statusFromPayments(body.status || "draft", grandTotal),
+      paymentPlan,
       notes: body.notes,
       customField: body.customField,
       taxType: tax.taxType,
