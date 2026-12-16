@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { DashboardLayout } from "@/components/layout/dashboard-layout";
-import { PageAction, PageIntro } from "@/components/layout/list-page";
+import { PageAction } from "@/components/layout/list-page";
 import { ConvertedNote, SalesChart, StatGrid, StatsSkeleton, SummaryCard } from "@/components/dashboard/stats";
 import type { Currency } from "@/lib/currency";
 import { formatCurrency } from "@/lib/utils";
@@ -101,8 +101,6 @@ export default function ReportsPage() {
     <DashboardLayout
       actions={<PageAction label="Export PDF" icon={Download} onClick={handleExportPDF} />}
     >
-      <PageIntro>View analytics and export reports</PageIntro>
-
       <h2 className="sr-only">Sales Overview</h2>
       {/* Exported as a picture, so the padding here is the margin of the PDF */}
       <div ref={reportRef} className="-m-4 space-y-5 bg-canvas p-4">

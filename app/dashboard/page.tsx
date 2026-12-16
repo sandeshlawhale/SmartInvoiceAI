@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { DashboardLayout } from "@/components/layout/dashboard-layout";
-import { EmptyRow, ListCard, PageIntro } from "@/components/layout/list-page";
+import { EmptyRow, ListCard } from "@/components/layout/list-page";
 import { ConvertedNote, SalesChart, StatGrid, StatsSkeleton, SummaryCard } from "@/components/dashboard/stats";
 import { CreateInvoiceButton } from "@/components/invoice/create-invoice-button";
 import { StatusBadge } from "@/components/invoice/status-badge";
@@ -81,7 +81,6 @@ export default function DashboardPage() {
 
   return (
     <DashboardLayout actions={<CreateInvoiceButton />}>
-      <PageIntro>Overview of your invoice management</PageIntro>
       <div className="space-y-5">
         <StatGrid
           stats={[

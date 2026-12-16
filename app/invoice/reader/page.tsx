@@ -7,7 +7,6 @@ import { FileUploader } from "@/components/file-uploader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { PageIntro } from "@/components/layout/list-page";
 import { PreviewDesk } from "@/components/invoice/preview-desk";
 import { Clock, ScanLine, FileText } from "lucide-react";
 import type { Seller, InvoiceItem } from "@/types";
@@ -161,8 +160,6 @@ export default function InvoiceReaderPage() {
 
   return (
     <DashboardLayout>
-      <PageIntro>Upload and extract invoice data using OCR + AI</PageIntro>
-
       <div className="mb-5 flex gap-3 rounded-xl bg-info-bg px-4 py-3.5 text-sm text-info">
         <Clock className="mt-0.5 h-4 w-4 shrink-0" />
         <div>

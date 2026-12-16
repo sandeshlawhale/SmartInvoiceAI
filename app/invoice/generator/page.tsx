@@ -24,7 +24,7 @@ import { ChevronRight, Plus, Trash2, Sparkles } from "lucide-react";
 import type { Customer, Duration, IncludedEntry, Invoice, Payment, PaymentPart, Product, InvoiceItem, Seller } from "@/types";
 import { CollapsibleCard } from "@/components/ui/collapsible-card";
 import { IconAction } from "@/components/ui/icon-action";
-import { PageIntro } from "@/components/layout/list-page";
+import { PageHeader } from "@/components/layout/page-header";
 import { AsyncCombobox } from "@/components/ui/async-combobox";
 import { SellerDialog } from "@/components/sellers/seller-dialog";
 import { CustomerDialog } from "@/components/customers/customer-dialog";
@@ -722,11 +722,11 @@ function InvoiceGeneratorContent() {
 
   if (loading) {
     return (
-      <DashboardLayout>
+      <DashboardLayout ownHeader>
         <div role="status" aria-label="Loading">
-          <Skeleton className="mb-5 h-5 w-56" />
           <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <div className="space-y-5">
+              <PageHeader />
               <Card className="space-y-4 p-5">
                 <Skeleton className="h-5 w-32" />
                 <Skeleton className="h-20 w-full" />
@@ -738,7 +738,7 @@ function InvoiceGeneratorContent() {
                 <Skeleton className="h-9 w-full" />
               </Card>
             </div>
-            <Skeleton className="h-[600px] w-full rounded-xl" />
+            <Skeleton className="h-[calc(100vh-40px)] w-full rounded-xl max-xl:hidden" />
           </div>
         </div>
       </DashboardLayout>
@@ -746,12 +746,12 @@ function InvoiceGeneratorContent() {
   }
 
   return (
-    <DashboardLayout>
+    <DashboardLayout ownHeader>
       <div>
         {/* The invoice takes the height of the window; the form gets the width that is left */}
         <div data-sheet-space className="flex gap-5 max-xl:flex-col xl:items-start">
           <div className="min-w-0 flex-1 space-y-5">
-            <PageIntro>Create and manage invoices</PageIntro>
+            <PageHeader />
             {canUpdateDesign && (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3">
                 <p className="text-[13px] text-muted-foreground">

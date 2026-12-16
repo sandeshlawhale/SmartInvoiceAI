@@ -168,7 +168,6 @@ export function SalesChart({ title, data, type, currency = "INR" }: SalesChartPr
 export function StatsSkeleton() {
   return (
     <div role="status" aria-label="Loading" className="space-y-5">
-      <Skeleton className="h-5 w-64" />
       <Card className="p-5">
         <Skeleton className="h-14 w-full" />
       </Card>

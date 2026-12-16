@@ -12,7 +12,9 @@ import {
 import { InvoicePreview } from "@/components/invoice-preview";
 import { FitSheet } from "@/components/invoice/fit-sheet";
 import { WholeSheet } from "@/components/invoice/whole-sheet";
+import { SaveStatus } from "@/components/customize/save-status";
 import { DashboardLayout } from "@/components/layout/dashboard-layout";
+import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { CollapsibleCard } from "@/components/ui/collapsible-card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -174,17 +176,18 @@ export default function CustomizeInvoicePage() {
 
   if (!design) {
     return (
-      <DashboardLayout>
+      <DashboardLayout ownHeader>
         <div
           role="status"
           aria-label="Loading"
           className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
         >
           <div className="space-y-5">
+            <PageHeader />
             <Skeleton className="h-72 w-full rounded-xl" />
             <Skeleton className="h-72 w-full rounded-xl" />
           </div>
-          <Skeleton className="h-[600px] w-full rounded-xl max-xl:hidden" />
+          <Skeleton className="h-[calc(100vh-40px)] w-full rounded-xl max-xl:hidden" />
         </div>
       </DashboardLayout>
     );
@@ -237,9 +240,11 @@ export default function CustomizeInvoicePage() {
   const sheet = <InvoicePreview {...sample} customization={shownDesign} showActions={false} />;
 
   return (
-    <DashboardLayout>
+    <DashboardLayout ownHeader>
       <div className="flex items-start gap-5">
         <div className="min-w-0 flex-1 space-y-5">
+          <SaveStatus />
+          <PageHeader className="!mt-0" />
           {(sellers.length > 1 || ownDesigns.length > 0) && (
             <div className="space-y-3 rounded-xl border bg-card p-5">
               <div className="space-y-2">
@@ -525,7 +530,7 @@ export default function CustomizeInvoicePage() {
         {/* As tall as the window allows; the settings get the width that is left */}
         <WholeSheet
           label="Invoice preview"
-          className="max-xl:hidden xl:sticky xl:top-[84px] xl:h-[calc(100vh-100px)]"
+          className="max-xl:hidden xl:sticky xl:top-5 xl:h-[calc(100vh-40px)]"
           maxShare={0.5}
         >
           {sheet}

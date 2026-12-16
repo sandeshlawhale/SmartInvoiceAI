@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { ListSkeleton, PageIntro } from "@/components/layout/list-page";
+import { ListSkeleton } from "@/components/layout/list-page";
 import { fillEmailTemplate } from "@/lib/email-template";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { Save } from "lucide-react";
@@ -149,10 +149,6 @@ export default function EmailSettingsPage() {
 
   return (
     <DashboardLayout>
-      <PageIntro>
-        Configure the default subject, message, and review links for your invoice emails.
-      </PageIntro>
-
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
         <Card>
           <CardHeader>

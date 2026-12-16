@@ -7,7 +7,6 @@ import {
   ListCard,
   ListSkeleton,
   PageAction,
-  PageIntro,
 } from "@/components/layout/list-page";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IconAction } from "@/components/ui/icon-action";
@@ -96,7 +95,6 @@ export default function CustomersPage() {
 
   return (
     <DashboardLayout actions={<PageAction label="Add Customer" onClick={() => onOpenCustomerModal()} />}>
-      <PageIntro>Manage your customer database</PageIntro>
       <div>
         <ListCard
           title="Customer List"

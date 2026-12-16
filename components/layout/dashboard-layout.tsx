@@ -1,18 +1,22 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Sidebar } from "@/components/sidebar";
-import { Navbar } from "@/components/navbar";
+import { MenuContext, PageHeader } from "@/components/layout/page-header";
+import { cn } from "@/lib/utils";
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
-  /** Main action of the page, shown in the top bar */
+  /** Main action of the page, shown next to its title */
   actions?: React.ReactNode;
+  /** For pages with a full-height invoice: they place the PageHeader themselves */
+  ownHeader?: boolean;
 }
 
-export function DashboardLayout({ children, actions }: DashboardLayoutProps) {
+export function DashboardLayout({ children, actions, ownHeader }: DashboardLayoutProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const openMenu = useCallback(() => setMenuOpen(true), []);
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
@@ -34,12 +38,20 @@ export function DashboardLayout({ children, actions }: DashboardLayoutProps) {
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
 
-      <div className="min-w-0">
-        <Navbar actions={actions} onOpenMenu={() => setMenuOpen(true)} />
-        <main className="mx-auto max-w-[1360px] px-4 pb-12 pt-5 lg:px-8 lg:pb-14 lg:pt-7">
-          {children}
-        </main>
-      </div>
+      <MenuContext.Provider value={openMenu}>
+        <div className="min-w-0">
+          <main
+            className={cn(
+              "mx-auto max-w-[1360px] px-4 pb-12 pt-5 lg:px-8 lg:pb-14",
+              // The same space as above, or the full-height invoice moves at the end of the page
+              ownHeader && "xl:pb-5"
+            )}
+          >
+            {!ownHeader && <PageHeader actions={actions} className="mb-5" />}
+            {children}
+          </main>
+        </div>
+      </MenuContext.Provider>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
+import { useTheme } from "next-themes";
 import {
   LayoutDashboard,
   FileText,
@@ -16,6 +17,8 @@ import {
   Palette,
   Mail,
   LogOut,
+  Moon,
+  Sun,
   ChevronUp,
   User as UserIcon,
 } from "lucide-react";
@@ -68,6 +71,10 @@ interface NavItem {
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const { data: session } = useSession();
+  // resolvedTheme, so the first click also works while the theme follows the system
+  const { setTheme, resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
+  const ThemeIcon = isDark ? Sun : Moon;
   const user = session?.user as { name?: string | null; email?: string | null; image?: string | null } | undefined;
 
   return (
@@ -133,6 +140,10 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             <ChevronUp className="h-4 w-4 shrink-0 text-muted-foreground" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-56" side="top">
+            <DropdownMenuItem onClick={() => setTheme(isDark ? "light" : "dark")}>
+              <ThemeIcon className="mr-2 h-4 w-4" />
+              {isDark ? "Light mode" : "Dark mode"}
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={() => signOut({ callbackUrl: "/login" })}>
               <LogOut className="mr-2 h-4 w-4" />
               Logout

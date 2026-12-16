@@ -17,7 +17,7 @@ import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IconAction } from "@/components/ui/icon-action";
 import { Label } from "@/components/ui/label";
-import { EmptyRow, ListSkeleton, PageIntro } from "@/components/layout/list-page";
+import { EmptyRow, ListSkeleton } from "@/components/layout/list-page";
 import { CreateInvoiceButton } from "@/components/invoice/create-invoice-button";
 import { CurrencyDialog } from "@/components/invoice/currency-dialog";
 import { PaymentDialog } from "@/components/invoice/payment-dialog";
@@ -410,7 +410,6 @@ export default function InvoiceTrackerPage() {
 
   return (
     <DashboardLayout actions={<CreateInvoiceButton />}>
-      <PageIntro>View and manage all your invoices</PageIntro>
       <div>
         <Card className="overflow-hidden">
           <h2 className="sr-only">Invoices</h2>

@@ -4,11 +4,6 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TableCell, TableRow } from "@/components/ui/table";
 
-/** The line under the page title. */
-export function PageIntro({ children }: { children: React.ReactNode }) {
-  return <p className="mb-5 text-sm text-muted-foreground">{children}</p>;
-}
-
 /** Main button of a page. Shrinks to its icon on phones. */
 export function PageAction({
   label,
@@ -70,7 +65,6 @@ export function EmptyRow({
 export function ListSkeleton() {
   return (
     <div role="status" aria-label="Loading">
-      <Skeleton className="mb-5 h-5 w-56" />
       <Card className="space-y-4 p-5">
         <Skeleton className="h-5 w-32" />
         {[...Array(5)].map((_, i) => (

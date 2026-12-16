@@ -7,7 +7,6 @@ import {
   ListCard,
   ListSkeleton,
   PageAction,
-  PageIntro,
 } from "@/components/layout/list-page";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IconAction } from "@/components/ui/icon-action";
@@ -141,7 +140,6 @@ export default function SettingsPage() {
 
   return (
     <DashboardLayout actions={<PageAction label="Add Profile" onClick={() => onOpenSellerModal()} />}>
-      <PageIntro>Manage your seller profiles</PageIntro>
       <div>
         <ListCard
           title="Profiles"

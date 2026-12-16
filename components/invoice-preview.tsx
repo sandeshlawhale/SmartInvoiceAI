@@ -695,9 +695,9 @@ export function InvoicePreview({
     return (
       <section
         aria-label="Invoice preview"
-        className="flex shrink-0 gap-2 max-xl:flex-col-reverse max-xl:items-center xl:sticky xl:top-[84px]"
+        className="flex shrink-0 gap-2 max-xl:flex-col-reverse max-xl:items-center xl:sticky xl:top-5"
       >
-        <WholeSheet className="xl:h-[calc(100vh-100px)]" maxShare={0.45} stackBelow={1280}>
+        <WholeSheet className="xl:h-[calc(100vh-40px)]" maxShare={0.45} stackBelow={1280}>
           {page}
         </WholeSheet>
         <div className="flex gap-1 max-xl:self-end xl:flex-col">{actions}</div>
