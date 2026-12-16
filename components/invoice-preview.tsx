@@ -22,6 +22,7 @@ import type { Duration, IncludedEntry, Invoice } from "@/types";
 import { IconAction } from "@/components/ui/icon-action";
 import { FitSheet } from "@/components/invoice/fit-sheet";
 import { PreviewDesk } from "@/components/invoice/preview-desk";
+import { WholeSheet } from "@/components/invoice/whole-sheet";
 
 interface InvoiceItem {
   name: string;
@@ -92,6 +93,8 @@ interface InvoicePreviewProps {
   customization?: InvoiceCustomizationData;
   /** Off: only the bare sheet, for PDFs and for showing it inside a FitSheet */
   showActions?: boolean;
+  /** As tall as the window allows, next to a form. Goes in a flex row with data-sheet-space. */
+  fullHeight?: boolean;
 }
 
 // Type on the sheet. At A5 these are printed as they are: 11px is 8.25pt, the
@@ -134,6 +137,7 @@ export function InvoicePreview({
   reverseCharge,
   customization,
   showActions = true,
+  fullHeight = false,
 }: InvoicePreviewProps) {
   const money = (amount: number) => formatCurrency(amount, currency);
   const invoiceRef = useRef<HTMLDivElement>(null);
@@ -680,15 +684,29 @@ export function InvoicePreview({
 
   if (!showActions) return page;
 
+  const actions = (
+    <>
+      <IconAction icon={Printer} label="Print Invoice" onClick={handlePrint} />
+      <IconAction icon={Download} label="Download PDF" onClick={handleDownloadPDF} />
+    </>
+  );
+
+  if (fullHeight) {
+    return (
+      <section
+        aria-label="Invoice preview"
+        className="flex shrink-0 gap-2 max-xl:flex-col-reverse max-xl:items-center xl:sticky xl:top-[84px]"
+      >
+        <WholeSheet className="xl:h-[calc(100vh-100px)]" maxShare={0.45} stackBelow={1280}>
+          {page}
+        </WholeSheet>
+        <div className="flex gap-1 max-xl:self-end xl:flex-col">{actions}</div>
+      </section>
+    );
+  }
+
   return (
-    <PreviewDesk
-      aside={
-        <div className="flex gap-1 print:hidden">
-          <IconAction icon={Printer} label="Print Invoice" onClick={handlePrint} />
-          <IconAction icon={Download} label="Download PDF" onClick={handleDownloadPDF} />
-        </div>
-      }
-    >
+    <PreviewDesk aside={<div className="flex gap-1 print:hidden">{actions}</div>}>
       <FitSheet paper={paper}>{page}</FitSheet>
     </PreviewDesk>
   );

@@ -747,10 +747,26 @@ function InvoiceGeneratorContent() {
 
   return (
     <DashboardLayout>
-      <PageIntro>Create and manage invoices</PageIntro>
       <div>
-        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <div className="min-w-0 space-y-5">
+        {/* The invoice takes the height of the window; the form gets the width that is left */}
+        <div data-sheet-space className="flex gap-5 max-xl:flex-col xl:items-start">
+          <div className="min-w-0 flex-1 space-y-5">
+            <PageIntro>Create and manage invoices</PageIntro>
+            {canUpdateDesign && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3">
+                <p className="text-[13px] text-muted-foreground">
+                  This invoice keeps the design it was saved with.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setUseLatestDesign(true)}
+                >
+                  Use latest design
+                </Button>
+              </div>
+            )}
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -1235,49 +1251,32 @@ function InvoiceGeneratorContent() {
             </div>
           </div>
 
-          {/* Stays in view next to the form on wide screens */}
-          <div className="min-w-0 xl:sticky xl:top-[84px] xl:max-h-[calc(100vh-100px)] xl:overflow-y-auto xl:rounded-xl">
-            {canUpdateDesign && (
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3">
-                <p className="text-[13px] text-muted-foreground">
-                  This invoice keeps the design it was saved with.
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setUseLatestDesign(true)}
-                >
-                  Use latest design
-                </Button>
-              </div>
-            )}
-            <InvoicePreview
-              invoiceNumber={invoiceNumber}
-              invoiceDate={invoiceDate}
-              dueDate={dueDate}
-              seller={selectedSeller || undefined}
-              buyer={selectedCustomer || undefined}
-              items={invoiceItems}
-              taxType={gst.taxType}
-              placeOfSupply={gst.placeOfSupply}
-              reverseCharge={gst.reverseCharge}
-              subtotal={subtotal}
-              totalGst={totalGst}
-              grandTotal={grandTotal}
-              currency={currency}
-              status={status}
-              paymentPlan={paymentPlan}
-              payments={payments}
-              notes={notes}
-              customField={customField}
-              discountName={discountName}
-              discountDescription={discountDescription}
-              discountType={discountType}
-              discountValue={discountValue}
-              customization={(keepsDesign ? keptDesign : latestDesign) || undefined}
-            />
-          </div>
+          <InvoicePreview
+            invoiceNumber={invoiceNumber}
+            invoiceDate={invoiceDate}
+            dueDate={dueDate}
+            seller={selectedSeller || undefined}
+            buyer={selectedCustomer || undefined}
+            items={invoiceItems}
+            taxType={gst.taxType}
+            placeOfSupply={gst.placeOfSupply}
+            reverseCharge={gst.reverseCharge}
+            subtotal={subtotal}
+            totalGst={totalGst}
+            grandTotal={grandTotal}
+            currency={currency}
+            status={status}
+            paymentPlan={paymentPlan}
+            payments={payments}
+            notes={notes}
+            customField={customField}
+            discountName={discountName}
+            discountDescription={discountDescription}
+            discountType={discountType}
+            discountValue={discountValue}
+            customization={(keepsDesign ? keptDesign : latestDesign) || undefined}
+            fullHeight
+          />
         </div>
 
         <ProductFormDialog
