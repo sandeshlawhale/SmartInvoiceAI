@@ -1,18 +1,15 @@
 import Link from "next/link";
-import { Mail, Receipt } from "lucide-react";
-import { FREE_PLAN } from "@/constants/pricing";
+import { Check, Minus } from "lucide-react";
+import { INCLUDED } from "@/constants/pricing";
 import { CONTACT_EMAIL } from "@/constants/links";
 import { connectDB } from "@/lib/db";
 import { listPublicPlans, type PublicPlan } from "@/lib/public-plans";
-import { planLines, rupees } from "@/components/billing/format";
-import { BuyButton } from "@/components/landing/buy-button";
-import { amountInWords } from "@/lib/amount-in-words";
-import { formatCurrency } from "@/lib/utils";
+import { razorpayConfigured } from "@/lib/razorpay";
+import { extraFeatures, rupees } from "@/components/billing/format";
 import { Section, SectionHeading } from "@/components/landing/section";
-import { Stamp } from "@/components/landing/stamp";
-import { StartButton } from "@/components/landing/start-button";
-
-const zero = formatCurrency(0);
+import { BuyLink, StartFreeLink } from "@/components/landing/buy-button";
+import { planButton } from "@/components/landing/plan-button";
+import { cn } from "@/lib/utils";
 
 /** The plans as the admins set them. The page still shows if the database can't be reached. */
 async function loadPlans(): Promise<PublicPlan[]> {
@@ -27,176 +24,220 @@ async function loadPlans(): Promise<PublicPlan[]> {
 
 type Limits = PublicPlan["limits"];
 
-/** A free-plan line's quantity: its limit when it has one, as "30 / month" */
-function quantity(line: (typeof FREE_PLAN.lines)[number], limits: Limits | undefined) {
-  const key = "limit" in line ? (line.limit as keyof Limits) : undefined;
-  if (!key || !limits) return line.qty;
-  const value = limits[key];
+const LIMIT_ROWS: { key: keyof Limits; label: string }[] = [
+  { key: "invoicesPerMonth", label: "Tax invoices" },
+  { key: "emailsPerMonth", label: "Emails sent" },
+  { key: "aiFillsPerMonth", label: "AI Auto Fill" },
+];
+
+const mailto = (subject: string) => `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}`;
+
+/** A cell's value: a number, "Unlimited", a tick or a dash */
+type Cell = string | boolean;
+
+interface Column {
+  key: string;
+  name: string;
+  price: string;
+  caption: string;
+  /** The plan we suggest: tinted, with the solid button */
+  featured?: boolean;
+  limits: Cell[];
+  extras: Cell[];
+  cta: React.ReactNode;
+}
+
+function quantity(value: number | null | undefined, perMonth: boolean): Cell {
+  if (value === undefined) return false;
   if (value === null) return "Unlimited";
-  if (value === 0) return "Not included";
-  const unit = "unit" in line ? `${line.unit} ` : "";
-  return `${value.toLocaleString("en-IN")} ${unit}/ month`;
+  if (value === 0) return false;
+  return `${value.toLocaleString("en-IN")}${perMonth ? " a month" : ""}`;
+}
+
+function CellValue({ value }: { value: Cell }) {
+  if (value === true) return <Check aria-label="Included" className="h-4 w-4 text-ok" />;
+  if (value === false) return <Minus aria-label="Not included" className="h-4 w-4 text-muted-foreground/60" />;
+  return <span className="tabular-nums">{value}</span>;
 }
 
 export async function Pricing() {
   const plans = await loadPlans();
   const free = plans.find((plan) => plan.isDefault);
-  const paid = plans.filter((plan) => plan.price > 0);
-  const invoiceLimit = free?.limits.invoicesPerMonth;
-  const freeLimit =
-    invoiceLimit === undefined || invoiceLimit === null
-      ? "Every feature included"
-      : `${invoiceLimit.toLocaleString("en-IN")} invoices a month`;
+  const pro = plans.find((plan) => plan.price > 0);
+  const onSale = razorpayConfigured();
+  const extras = pro ? extraFeatures(pro.features) : [];
+
+  const columns: Column[] = [
+    {
+      key: "free",
+      name: "Free",
+      price: rupees(0),
+      caption: "every month",
+      limits: LIMIT_ROWS.map(({ key }) => quantity(free?.limits[key], true)),
+      extras: extras.map(() => false),
+      cta: <StartFreeLink />,
+    },
+    ...(pro
+      ? [
+          {
+            key: "pro",
+            name: pro.name,
+            price: rupees(pro.price),
+            caption: `for ${pro.days} days, never renews`,
+            featured: true,
+            limits: LIMIT_ROWS.map(({ key }) => quantity(pro.limits[key], false)),
+            extras: extras.map(() => true),
+            cta: onSale ? (
+              <BuyLink label={`Get ${pro.name}`} />
+            ) : (
+              <a href={mailto(`Upgrade to ${pro.name}`)} className={planButton(true)}>
+                Contact to upgrade
+              </a>
+            ),
+          },
+        ]
+      : []),
+    {
+      key: "custom",
+      name: "Custom",
+      price: "Let’s talk",
+      caption: "limits and price set for you",
+      limits: LIMIT_ROWS.map(() => "Your choice"),
+      extras: extras.map(() => true),
+      cta: (
+        <a href={mailto("A custom plan for Smart Invoice AI")} className={planButton(false)}>
+          Contact us
+        </a>
+      ),
+    },
+  ];
+
+  const rows = [...LIMIT_ROWS.map((row) => row.label), ...extras];
+  const valueAt = (column: Column, row: number) =>
+    row < LIMIT_ROWS.length ? column.limits[row] : column.extras[row - LIMIT_ROWS.length];
+  const tint = "bg-primary/[0.06] dark:bg-primary/[0.1]";
 
   return (
     <Section id="pricing">
       <SectionHeading
         label="Amount chargeable"
         title="Pricing, itemised."
-        intro="The free plan, written up the only way we know how. Read it down to the bottom line."
+        intro="Free has every feature and enough for most small businesses. Pro is for the busy months, and Custom fits larger teams."
       />
 
-      <div className="mt-10 grid items-start gap-8 md:mt-12 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-10">
-        {/* The free plan, as a tax invoice */}
-        <article aria-label="Free plan" className="paper-shadow relative rounded-2xl bg-paper p-6 text-[14px] text-slate-600 sm:p-9">
-          <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
-            <div className="flex items-center gap-3">
-              <span className="grid h-10 w-10 place-items-center rounded-lg bg-blue-600 text-white">
-                <Receipt className="h-5 w-5" />
-              </span>
-              <div>
-                <p className="font-semibold text-slate-900">Smart Invoice AI</p>
-                <p className="text-[13px]">Free plan</p>
-              </div>
-            </div>
-            <div className="text-right">
-              <h3 className="text-[22px] font-semibold leading-tight text-blue-700">Tax Invoice</h3>
-              <p className="font-ledger text-[13px] text-slate-900">{FREE_PLAN.invoiceNumber}</p>
-            </div>
-          </header>
-
-          <div className="grid grid-cols-2 gap-4 py-5">
-            <div>
-              <p className="text-[13px] text-slate-500">Bill to</p>
-              <p className="font-semibold text-slate-900">You</p>
-              <p>Any business in India</p>
-            </div>
-            <div className="text-right">
-              <p className="text-[13px] text-slate-500">Plan</p>
-              <p className="font-semibold text-slate-900">Free, every month</p>
-              <p>{freeLimit}</p>
-            </div>
-          </div>
-
-          <table className="w-full border-collapse text-left">
-            <thead>
-              <tr className="border-b-[1.5px] border-blue-600 text-[13px] text-slate-900">
-                <th className="w-8 py-2 font-semibold">#</th>
-                <th className="py-2 font-semibold">Particulars</th>
-                <th className="py-2 text-right font-semibold max-sm:hidden">Qty</th>
-                <th className="py-2 text-right font-semibold">Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {FREE_PLAN.lines.map((line, i) => (
-                <tr key={line.name} className="border-b border-slate-200 align-top">
-                  <td className="py-3 font-ledger text-[12px] text-slate-400">{i + 1}</td>
-                  <td className="py-3 pr-3">
-                    <span className="font-medium text-slate-900">{line.name}</span>
-                    <span className="block text-[13px]">{line.detail}</span>
+      <div className="mt-8 overflow-hidden rounded-2xl border bg-card md:mt-10">
+        {/* Wide screens: one table, so the plans compare line by line */}
+        <table className="w-full table-fixed border-collapse text-left text-[14px] max-md:hidden">
+          <caption className="sr-only">Plans compared</caption>
+          <colgroup>
+            <col className="w-[28%]" />
+            {columns.map((column) => (
+              <col key={column.key} />
+            ))}
+          </colgroup>
+          <thead>
+            <tr className="border-b align-top">
+              <td className="px-6 py-5 text-[13px] text-muted-foreground">Prices include everything. No hidden fees.</td>
+              {columns.map((column) => (
+                <th key={column.key} scope="col" className={cn("px-5 py-5 font-normal", column.featured && tint)}>
+                  <span className="block text-sm font-semibold">{column.name}</span>
+                  <span
+                    className={cn(
+                      "mt-2 block font-display text-[30px] font-bold leading-none tracking-[-0.03em]",
+                      column.featured && "text-link"
+                    )}
+                  >
+                    {column.price}
+                  </span>
+                  <span className="mt-1.5 block text-[13px] text-muted-foreground">{column.caption}</span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((label, row) => (
+              <tr key={label} className="border-b">
+                <th scope="row" className="px-6 py-3 font-medium">
+                  {label}
+                </th>
+                {columns.map((column) => (
+                  <td key={column.key} className={cn("px-5 py-3", column.featured && tint)}>
+                    <CellValue value={valueAt(column, row)} />
                   </td>
-                  <td className="whitespace-nowrap py-3 text-right text-[13px] max-sm:hidden">{quantity(line, free?.limits)}</td>
-                  <td className="py-3 text-right font-ledger text-[13px] tabular-nums text-slate-900">{zero}</td>
-                </tr>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td className="px-6 py-4" />
+              {columns.map((column) => (
+                <td key={column.key} className={cn("px-5 py-4", column.featured && tint)}>
+                  {column.cta}
+                </td>
               ))}
-            </tbody>
-          </table>
+            </tr>
+          </tfoot>
+        </table>
 
-          <div className="mt-5 grid gap-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-            <div className="flex items-center justify-center sm:justify-start sm:pl-4">
-              <Stamp tone="paid" onPaper tilt={-10} className="text-base">
-                Nothing due
-              </Stamp>
-            </div>
-            <dl className="space-y-1.5 font-ledger text-[13px] tabular-nums">
-              {["Subtotal", "CGST 9%", "SGST 9%"].map((label) => (
-                <div key={label} className="flex justify-between">
-                  <dt>{label}</dt>
-                  <dd className="text-slate-900">{zero}</dd>
-                </div>
-              ))}
-              <div className="!mt-3 flex items-baseline justify-between border-t-[1.5px] border-blue-600 pt-3 font-sans">
-                <dt className="font-semibold text-slate-900">Grand total</dt>
-                <dd className="text-[26px] font-semibold text-blue-700">{zero}</dd>
+        {/* Phones: each plan in turn */}
+        <div className="divide-y md:hidden">
+          {columns.map((column) => (
+            <section key={column.key} aria-label={`${column.name} plan`} className={cn("p-5", column.featured && tint)}>
+              <div className="flex items-baseline justify-between gap-3">
+                <h3 className="text-sm font-semibold">{column.name}</h3>
+                <p className="text-right">
+                  <span className={cn("font-display text-[24px] font-bold tracking-[-0.03em]", column.featured && "text-link")}>
+                    {column.price}
+                  </span>
+                  <span className="block text-[13px] text-muted-foreground">{column.caption}</span>
+                </p>
               </div>
-              <p className="text-right font-sans text-[13px] text-slate-500">{amountInWords(0)}</p>
-            </dl>
-          </div>
-
-          <StartButton label="Start free, no card needed" className="mt-8 w-full" />
-        </article>
-
-        <div className="space-y-6 lg:sticky lg:top-28">
-          {paid.map((plan) => (
-            <PaidPlanCard key={plan._id} plan={plan} />
+              <dl className="mt-3 space-y-1.5 text-[14px]">
+                {rows.map((label, row) => (
+                  <div key={label} className="flex items-center justify-between gap-3">
+                    <dt className="text-muted-foreground">{label}</dt>
+                    <dd>
+                      <CellValue value={valueAt(column, row)} />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="mt-4">{column.cta}</div>
+            </section>
           ))}
+        </div>
 
-          <article className="rounded-2xl border bg-card p-7">
-            <h3 className="font-display text-[21px] font-bold tracking-[-0.02em]">Teams, roles or an API?</h3>
-            <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
-              Tell us what your business needs and we’ll talk about a plan for it.
-            </p>
-            <a
-              href={`mailto:${CONTACT_EMAIL}?subject=Smart%20Invoice%20AI%20for%20teams`}
-              className="mt-5 inline-flex h-11 items-center gap-2 rounded-xl border px-4 text-[15px] font-medium transition-colors hover:bg-muted"
-            >
-              <Mail className="h-4 w-4" />
-              Write to us
-            </a>
-          </article>
+        {/* What every plan has, once */}
+        <div className="border-t px-5 py-5 md:px-6">
+          <p className="text-sm font-semibold">On every plan</p>
+          <ul className="mt-3 grid gap-x-8 gap-y-3 text-[14px] sm:grid-cols-2 lg:grid-cols-3">
+            {INCLUDED.map((item) => (
+              <li key={item.name} className="flex gap-2.5">
+                <Check aria-hidden="true" className="mt-[3px] h-4 w-4 shrink-0 text-ok" />
+                <span>
+                  <span className="font-medium">{item.name}</span>
+                  <span className="block text-[13px] leading-snug text-muted-foreground">{item.detail}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
-    </Section>
-  );
-}
 
-/** A paid plan, as a proforma: what you get for one payment */
-function PaidPlanCard({ plan }: { plan: PublicPlan }) {
-  const lines = planLines(plan);
-  return (
-    <article aria-label={`${plan.name} plan`} className="relative overflow-hidden rounded-2xl border-2 border-primary/40 bg-card p-7">
-      <p className="font-ledger text-xs uppercase tracking-[0.14em] text-muted-foreground">Proforma · {plan.name}</p>
-      <p className="mt-4 font-display text-[44px] font-bold leading-none tracking-[-0.03em]">
-        {rupees(plan.price)}
-        <span className="ml-1.5 font-sans text-base font-normal tracking-normal text-muted-foreground">
-          for {plan.days} days
-        </span>
-      </p>
-      <p className="mt-3 inline-flex rounded-full bg-info-bg px-2.5 py-1 text-xs font-medium text-info">
-        One payment · Never renews
-      </p>
-      <ul className="mt-6 space-y-2.5 text-[15px]">
-        <li className="text-muted-foreground">Everything in Free, and for {plan.days} days:</li>
-        {lines.map((line) => (
-          <li key={line} className="flex items-center gap-3">
-            <span aria-hidden="true" className="h-px w-4 bg-foreground/40" />
-            {line}
-          </li>
-        ))}
-      </ul>
-      <BuyButton label={`Get ${plan.name}`} className="mt-7 w-full" />
-      <p className="mt-4 text-[13px] leading-relaxed text-muted-foreground">
-        Starts when you pay and ends on its own after {plan.days} days. No refunds once it&apos;s on, so try Free
-        first. See the{" "}
-        <Link href="/terms" className="text-link hover:underline">
-          terms
-        </Link>{" "}
-        and{" "}
-        <Link href="/refund-policy" className="text-link hover:underline">
-          refund policy
-        </Link>
-        .
-      </p>
-    </article>
+      {pro && (
+        <p className="mt-4 text-[13px] text-muted-foreground">
+          {pro.name} lasts {pro.days} days and never renews. See the{" "}
+          <Link href="/terms" className="text-link hover:underline">
+            terms
+          </Link>{" "}
+          and{" "}
+          <Link href="/refund-policy" className="text-link hover:underline">
+            refund policy
+          </Link>
+          .
+        </p>
+      )}
+    </Section>
   );
 }

@@ -5,7 +5,8 @@ import { isAdmin } from "@/lib/admin-emails";
 import Invoice from "@/models/Invoice";
 import User from "@/models/User";
 import Plan from "@/models/Plan";
-import { defaultPlan } from "@/lib/plans";
+import mongoose from "mongoose";
+import { activePassPlans, defaultPlan } from "@/lib/plans";
 
 export const dynamic = "force-dynamic";
 
@@ -67,7 +68,10 @@ export async function GET(request: NextRequest) {
     const usageOf = new Map(usage.map((row) => [String(row._id), row]));
 
     const fallback = await defaultPlan();
-    const plans = await Plan.find({ _id: { $in: users.map((user) => user.planId).filter(Boolean) } })
+    const passes = await activePassPlans(users.map((user) => user._id as mongoose.Types.ObjectId));
+    const plans = await Plan.find({
+      _id: { $in: [...users.map((user) => user.planId).filter(Boolean), ...[...passes.values()].map((p) => p.planId)] },
+    })
       .select("name price isPublic")
       .lean();
     const planOf = new Map(plans.map((plan) => [String(plan._id), plan]));
@@ -83,9 +87,13 @@ export async function GET(request: NextRequest) {
         isAdmin: isAdmin({ email: user.email, verified: user.emailVerified }),
         createdAt: user.createdAt,
         plan: (() => {
-          const plan = (user.planId && planOf.get(String(user.planId))) || fallback;
+          const pass = passes.get(String(user._id));
+          const plan =
+            (pass && planOf.get(pass.planId)) || (user.planId && planOf.get(String(user.planId))) || fallback;
           return { _id: String(plan._id), name: plan.name, price: plan.price, isPublic: plan.isPublic };
         })(),
+        /** When a paid plan running now ends; null for a plan that doesn't end */
+        planEndsAt: passes.get(String(user._id))?.endsAt ?? null,
         planAssignedAt: user.planAssignedAt ?? null,
         planNote: user.planNote ?? "",
         invoices: used?.invoices ?? 0,

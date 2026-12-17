@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import { requireAdmin } from "@/lib/admin";
 import { defaultPlan, inputError, planInput, usersPerPlan } from "@/lib/plans";
+import { setAccountPlan } from "@/lib/billing";
 import Plan from "@/models/Plan";
 import User from "@/models/User";
 
@@ -70,16 +71,8 @@ export async function POST(request: NextRequest) {
     });
 
     if (assignTo) {
-      await User.updateOne(
-        { _id: assignTo },
-        {
-          $set: {
-            planId: plan._id,
-            planAssignedAt: new Date(),
-            planNote: typeof body.note === "string" ? body.note.trim().slice(0, 300) : "",
-          },
-        }
-      );
+      // Paid custom plans end on their own like any paid plan
+      await setAccountPlan(assignTo, plan, typeof body.note === "string" ? body.note.trim().slice(0, 300) : "");
     }
 
     return NextResponse.json(plan, { status: 201 });

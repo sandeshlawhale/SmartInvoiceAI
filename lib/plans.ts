@@ -87,16 +87,35 @@ export function passDays(plan: Pick<IPlan, "interval">) {
   return plan.interval === "year" ? 365 : 31;
 }
 
-/** Accounts on each plan, by plan id. Accounts without a plan count for the default one. */
+/** The plan of each account with a pass running now, by account id */
+export async function activePassPlans(userIds?: mongoose.Types.ObjectId[]) {
+  const now = new Date();
+  const passes = await Payment.find({
+    status: "paid",
+    startsAt: { $lte: now },
+    endsAt: { $gt: now },
+    ...(userIds && { userId: { $in: userIds } }),
+  })
+    .select("userId planId endsAt")
+    .lean();
+  return new Map(passes.map((pass) => [String(pass.userId), { planId: String(pass.planId), endsAt: pass.endsAt! }]));
+}
+
+/**
+ * Accounts on each plan, by plan id: a pass running now counts for its plan,
+ * else the account's own plan, else the default one.
+ */
 export async function usersPerPlan(defaultPlanId: string) {
+  const passes = await activePassPlans();
+  const onPass = [...passes.keys()].map((id) => new mongoose.Types.ObjectId(id));
   const rows: { _id: mongoose.Types.ObjectId | null; count: number }[] = await User.aggregate([
+    { $match: { _id: { $nin: onPass } } },
     { $group: { _id: { $ifNull: ["$planId", null] }, count: { $sum: 1 } } },
   ]);
   const counts = new Map<string, number>();
-  for (const row of rows) {
-    const id = row._id ? String(row._id) : defaultPlanId;
-    counts.set(id, (counts.get(id) ?? 0) + row.count);
-  }
+  const add = (id: string, n: number) => counts.set(id, (counts.get(id) ?? 0) + n);
+  for (const row of rows) add(row._id ? String(row._id) : defaultPlanId, row.count);
+  for (const pass of passes.values()) add(pass.planId, 1);
   return counts;
 }
 

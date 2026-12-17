@@ -1,11 +1,12 @@
 import { Github, Linkedin, Mail, Globe } from "lucide-react";
 
+// "How it works" is left out: it is the section right after the hero, and the footer links it
 export const NAV_LINKS = [
-    { name: "How it works", href: "/#how" },
     { name: "Features", href: "/#features" },
     { name: "Pricing", href: "/#pricing" },
     { name: "FAQ", href: "/#faq" },
     { name: "About", href: "/about" },
+    { name: "Contact", href: "/contact" },
 ];
 
 export const FOOTER_LINKS = {
@@ -17,8 +18,14 @@ export const FOOTER_LINKS = {
     ],
     company: [
         { name: "About", href: "/about" },
+        { name: "Contact", href: "/contact" },
         { name: "Log in", href: "/login" },
         { name: "Create an account", href: "/register" },
+    ],
+    legal: [
+        { name: "Terms", href: "/terms" },
+        { name: "Refund policy", href: "/refund-policy" },
+        { name: "Privacy", href: "/privacy" },
     ],
 };
 

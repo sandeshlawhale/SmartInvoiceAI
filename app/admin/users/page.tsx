@@ -16,6 +16,7 @@ import { usePagedList } from "@/hooks/use-paged-list";
 import { formatDate } from "@/lib/utils";
 import { IconAction } from "@/components/ui/icon-action";
 import { AssignPlanDialog } from "@/components/admin/assign-plan-dialog";
+import { dateTime } from "@/components/billing/format";
 import { PlanBadge } from "@/components/admin/plan-badge";
 import { CreditCard, Search } from "lucide-react";
 
@@ -29,6 +30,8 @@ interface AdminUser {
   createdAt: string;
   plan: { _id: string; name: string; price: number; isPublic: boolean };
   planAssignedAt: string | null;
+  /** When a paid plan running now ends */
+  planEndsAt: string | null;
   planNote: string;
   invoices: number;
   invoicesThisMonth: number;
@@ -110,6 +113,11 @@ export default function AdminUsersPage() {
                       {user.plan.name}
                       {!user.plan.isPublic && <PlanBadge>Custom</PlanBadge>}
                     </span>
+                    {user.planEndsAt && (
+                      <span className="block text-[12px] text-muted-foreground">
+                        until {dateTime(user.planEndsAt)}
+                      </span>
+                    )}
                     {user.planNote && (
                       <span className="block max-w-[200px] truncate text-[12px] text-muted-foreground" title={user.planNote}>
                         {user.planNote}

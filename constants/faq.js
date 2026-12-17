@@ -33,7 +33,7 @@ export const FAQS = [
     },
     {
         question: "How does Pro work?",
-        answer: "You pay once and Pro is on for 31 days from that moment, with higher limits counted over those 31 days. It is not a subscription: nothing renews and you are never charged again on your own. When the 31 days end you go back to Free and keep all your data. You can buy Pro again whenever you like after that.",
+        answer: "Write to us to upgrade and we switch Pro on for your account. It lasts 31 days, with higher limits counted over those 31 days. It is not a subscription: nothing renews. When the 31 days end you go back to Free and keep all your data.",
     },
     {
         question: "Can I get a refund?",

@@ -18,6 +18,8 @@ import { useAccountStore } from "@/store/useAccountStore";
 
 interface PaymentRow {
   _id: string;
+  /** "admin": paid to us directly and switched on by us */
+  source: "razorpay" | "admin";
   planName: string;
   amount: number;
   days: number;
@@ -129,7 +131,11 @@ export default function BillingPage() {
               </div>
               {!billing.paymentsReady && (
                 <p className="rounded-lg bg-neu-bg p-3 text-sm text-neu">
-                  Payments aren&apos;t switched on yet. Please check back soon.
+                  To upgrade, write to{" "}
+                  <a href={`mailto:${CONTACT_EMAIL}?subject=Upgrade%20to%20Pro`} className="font-medium underline">
+                    {CONTACT_EMAIL}
+                  </a>{" "}
+                  and we&apos;ll switch Pro on for you.
                 </p>
               )}
               <div className="grid gap-4 sm:grid-cols-2">
@@ -357,7 +363,9 @@ function PaymentHistory({ payments }: { payments: PaymentRow[] }) {
                       {payment.status === "paid" ? "Paid" : "Refunded"}
                     </span>
                   </TableCell>
-                  <TableCell className="font-mono text-xs text-muted-foreground">{payment.paymentId ?? "–"}</TableCell>
+                  <TableCell className="font-mono text-xs text-muted-foreground">
+                    {payment.source === "admin" ? <span className="font-sans">Paid to us directly</span> : payment.paymentId ?? "–"}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

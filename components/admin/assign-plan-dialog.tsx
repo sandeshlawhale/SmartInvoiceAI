@@ -25,14 +25,34 @@ import { PlanFormDialog } from "@/components/admin/plan-form-dialog";
 import { formatLimit, formatPrice, LIMITS, type AdminPlan } from "@/components/admin/plan-types";
 import { useToast } from "@/hooks/use-toast";
 import { Sparkles } from "lucide-react";
+import { dateTime } from "@/components/billing/format";
+
+/** One sentence on what saving does, since paid plans end on their own */
+function whatHappens(account: PlanAccount, plan: AdminPlan) {
+  const running = !!account.planEndsAt;
+  if (plan.price === 0) {
+    return running
+      ? `${account.plan.name} ends now and ${account.name} stays on ${plan.name}. Free plans don't end.`
+      : `Free plans don't end.`;
+  }
+  const days = DAYS[plan.interval];
+  if (running && plan._id === account.plan._id) {
+    return `Adds ${days} days after the current end, ${dateTime(account.planEndsAt!)}. Then back to Free on its own.`;
+  }
+  return `${plan.name} starts now and lasts ${days} days${running ? `, replacing ${account.plan.name}` : ""}. Then ${account.name} goes back to Free on its own.`;
+}
 
 export interface PlanAccount {
   _id: string;
   name: string;
   email: string;
-  plan: { _id: string; name: string };
+  plan: { _id: string; name: string; price?: number };
+  /** When a paid plan running now ends */
+  planEndsAt?: string | null;
   planNote: string;
 }
+
+const DAYS = { month: 31, year: 365 } as const;
 
 interface AssignPlanProps {
   account: PlanAccount | null;
@@ -118,7 +138,12 @@ function AssignPlanForm({
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Failed to change the plan");
-      toast({ title: "Success", description: `${account.name} is now on ${data.plan.name}` });
+      toast({
+        title: "Success",
+        description: data.pass
+          ? `${account.name} is on ${data.plan.name} until ${dateTime(data.pass.endsAt)}`
+          : `${account.name} is now on ${data.plan.name}`,
+      });
       onClose();
       onSaved();
     } catch (error) {
@@ -137,7 +162,8 @@ function AssignPlanForm({
       <DialogHeader>
         <DialogTitle>Change Plan</DialogTitle>
         <DialogDescription>
-          {account.name} ({account.email}) is on {account.plan.name}.
+          {account.name} ({account.email}) is on {account.plan.name}
+          {account.planEndsAt ? ` until ${dateTime(account.planEndsAt)}` : ""}.
         </DialogDescription>
       </DialogHeader>
 
@@ -176,6 +202,7 @@ function AssignPlanForm({
               {LIMITS.map(({ key, label }) => `${label}: ${formatLimit(selected.limits[key])}`).join(" · ")}
             </p>
           )}
+          {selected && <p className="rounded-md bg-muted p-2.5 text-[13px]">{whatHappens(account, selected)}</p>}
         </div>
 
         <div className="space-y-2">
