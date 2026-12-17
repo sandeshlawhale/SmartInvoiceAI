@@ -43,9 +43,10 @@ export async function GET() {
       usage: {
         periodStart: indiaMonthStart(0),
         resetsAt: indiaMonthStart(-1),
-        metrics: METRICS.map(({ key, limit, label }) => ({
+        metrics: METRICS.map(({ key, limit, label, noun }) => ({
           key,
           label,
+          noun,
           used: usage[key] ?? 0,
           limit: admin ? null : plan.limits[limit],
         })),

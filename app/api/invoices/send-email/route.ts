@@ -4,9 +4,11 @@ import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import Invoice from "@/models/Invoice";
 import nodemailer from "nodemailer";
-import { recordUsage } from "@/lib/usage";
+import { reserveUsage } from "@/lib/usage";
 
 export async function POST(request: NextRequest) {
+  // Gives back the reserved use if the email does not go out
+  let release: (() => Promise<void>) | null = null;
   try {
     const session = await getServerSession(authOptions);
 
@@ -42,6 +44,10 @@ export async function POST(request: NextRequest) {
     if (!invoice) {
       return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
     }
+
+    const reservation = await reserveUsage(session.user.id, "emailsSent");
+    if (!reservation.ok) return reservation.response;
+    release = reservation.release;
 
     // Convert base64 PDF to Buffer for attachment
     const pdfBuffer = Buffer.from(pdfBase64, "base64");
@@ -115,6 +121,9 @@ export async function POST(request: NextRequest) {
       ],
     });
 
+    // The email is out: it counts even if saving the invoice below fails
+    release = null;
+
     // 4. Update invoice status
     invoice.emailSent = true;
     invoice.emailSentAt = new Date();
@@ -126,7 +135,6 @@ export async function POST(request: NextRequest) {
     }
 
     await invoice.save();
-    await recordUsage(session.user.id, "emailsSent");
 
     return NextResponse.json({
       success: true,
@@ -136,6 +144,7 @@ export async function POST(request: NextRequest) {
     }, { status: 200 });
 
   } catch (error: unknown) {
+    await release?.();
     console.error("Send email endpoint error:", error);
     const errorMessage = error instanceof Error ? error.message : "Internal server error";
     return NextResponse.json(

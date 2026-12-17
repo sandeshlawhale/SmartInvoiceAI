@@ -116,10 +116,10 @@ function usageSummary(account: Account) {
 
   const limited = account.usage.metrics.filter((m): m is UsageMeter & { limit: number } => m.limit !== null);
   const full = limited.find((m) => m.used >= m.limit);
-  if (full) return `You've used all your ${full.label.toLowerCase()} for this month. They reset on ${resets}.`;
+  if (full) return `You've used all your ${full.noun} for this month. More on ${resets}.`;
 
   const close = limited.find((m) => m.limit > 0 && m.used / m.limit >= 0.8);
-  if (close) return `Close to your ${close.label.toLowerCase()} limit. It resets on ${resets}.`;
+  if (close) return `Close to your limit for ${close.noun}. It resets on ${resets}.`;
 
   return `On track. Your limits reset on ${resets}.`;
 }

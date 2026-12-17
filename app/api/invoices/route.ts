@@ -16,7 +16,7 @@ import type { Invoice as InvoiceData, PaymentPart } from "@/types";
 import { invoiceNumberError, isDuplicateKeyError, nextInvoiceNumber } from "@/lib/invoice-number";
 import { keepCurrentDesign } from "@/lib/design-store";
 import { addMissingProducts } from "@/lib/sync-products";
-import { recordUsage } from "@/lib/usage";
+import { reserveUsage } from "@/lib/usage";
 
 interface InvoiceRequestBody {
   /** Leave empty to get the next number in the series */
@@ -88,6 +88,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  // Gives back the reserved use if the invoice is not saved
+  let release: (() => Promise<void>) | null = null;
   try {
     const session = await getServerSession(authOptions);
 
@@ -182,6 +184,10 @@ export async function POST(request: NextRequest) {
       designId: await keepCurrentDesign(session.user, seller?._id),
     };
 
+    const reservation = await reserveUsage(userId, "invoicesCreated");
+    if (!reservation.ok) return reservation.response;
+    release = reservation.release;
+
     let invoice;
     let skip = 0;
     let refusedNumber = "";
@@ -200,6 +206,7 @@ export async function POST(request: NextRequest) {
         refusedNumber = invoiceNumber;
         // An automatic number can be taken by a save at the same moment: try the next one
         if (givenNumber || attempt >= 20) {
+          await release?.();
           return NextResponse.json(
             { error: `Invoice number ${invoiceNumber} is already used` },
             { status: 409 }
@@ -208,11 +215,12 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    await recordUsage(userId, "invoicesCreated");
+    release = null;
     const newProducts = await addMissingProducts(userId, items, currency);
 
     return NextResponse.json({ ...invoice.toObject(), newProducts }, { status: 201 });
   } catch (error: unknown) {
+    await release?.();
     console.error("Create invoice error:", error);
     const errorMessage = error instanceof Error ? error.message : "Internal server error";
     return NextResponse.json(

@@ -4,6 +4,7 @@ import React, { useCallback, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Sidebar } from "@/components/sidebar";
 import { SettingsDialog } from "@/components/account/settings-dialog";
+import { LimitDialog } from "@/components/account/limit-dialog";
 import { MenuContext, PageHeader } from "@/components/layout/page-header";
 import { cn } from "@/lib/utils";
 
@@ -55,6 +56,7 @@ export function DashboardLayout({ children, actions, ownHeader }: DashboardLayou
       </MenuContext.Provider>
 
       <SettingsDialog />
+      <LimitDialog />
     </div>
   );
 }

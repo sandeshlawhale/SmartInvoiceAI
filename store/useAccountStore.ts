@@ -3,6 +3,8 @@ import { create } from "zustand";
 export interface UsageMeter {
   key: "invoicesCreated" | "emailsSent" | "aiFills";
   label: string;
+  /** For sentences: "invoices", "emails" */
+  noun: string;
   used: number;
   /** null is unlimited */
   limit: number | null;
@@ -18,6 +20,19 @@ export interface Account {
   usage: { periodStart: string; resetsAt: string; metrics: UsageMeter[] };
 }
 
+/** What the server says when a plan limit stops an action */
+export interface LimitReached {
+  error: string;
+  code: "LIMIT_REACHED";
+  metric: UsageMeter["key"];
+  label: string;
+  noun: string;
+  used: number;
+  limit: number;
+  planName: string;
+  resetsAt: string;
+}
+
 export type SettingsSection = "usage" | "account" | "appearance";
 
 interface AccountStore {
@@ -31,6 +46,10 @@ interface AccountStore {
   openSettings: (section: SettingsSection) => void;
   setSection: (section: SettingsSection) => void;
   closeSettings: () => void;
+
+  limitReached: LimitReached | null;
+  showLimit: (limit: LimitReached) => void;
+  closeLimit: () => void;
 }
 
 const FRESH_MS = 60_000;
@@ -63,4 +82,25 @@ export const useAccountStore = create<AccountStore>((set, get) => ({
   },
   setSection: (section) => set({ section }),
   closeSettings: () => set({ settingsOpen: false }),
+
+  limitReached: null,
+  showLimit: (limitReached) => {
+    set({ limitReached });
+    // The usage numbers are out of date now
+    get().load(true);
+  },
+  closeLimit: () => set({ limitReached: null }),
 }));
+
+/**
+ * Opens the limit window when a response says a plan limit stopped the
+ * action, and returns true. Use it before the usual error handling:
+ *   if (await showIfLimitReached(response)) return;
+ */
+export async function showIfLimitReached(response: Response) {
+  if (response.status !== 402) return false;
+  const data = await response.clone().json().catch(() => null);
+  if (data?.code !== "LIMIT_REACHED") return false;
+  useAccountStore.getState().showLimit(data as LimitReached);
+  return true;
+}

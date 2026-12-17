@@ -10,9 +10,11 @@ import { getExchangeRate } from "@/lib/exchange-rate";
 import { normalizeName } from "@/lib/product-utils";
 import { cleanDuration, cleanIncludes, parseDuration } from "@/lib/service-period";
 import type { Duration, IncludedEntry } from "@/types";
-import { recordUsage } from "@/lib/usage";
+import { reserveUsage } from "@/lib/usage";
 
 export async function POST(request: NextRequest) {
+  // Gives back the reserved use if no answer comes back
+  let release: (() => Promise<void>) | null = null;
   try {
     const session = await getServerSession(authOptions);
 
@@ -32,6 +34,10 @@ export async function POST(request: NextRequest) {
     }
 
     await connectDB();
+
+    const reservation = await reserveUsage(session.user.id, "aiFills");
+    if (!reservation.ok) return reservation.response;
+    release = reservation.release;
 
     // Get existing customers and products for context
     const customers = await Customer.find({ userId: session.user.id }).select(
@@ -101,6 +107,7 @@ Return ONLY valid JSON in this exact format:
     const responseText = result.response.text();
 
     if (!responseText) {
+      await release();
       return NextResponse.json(
         { error: "Failed to generate response" },
         { status: 500 }
@@ -151,9 +158,9 @@ Return ONLY valid JSON in this exact format:
       });
     }
 
-    await recordUsage(session.user.id, "aiFills");
     return NextResponse.json(parsedData, { status: 200 });
   } catch (error: unknown) {
+    await release?.();
     console.error("AI fill-invoice error:", error);
     const errorMessage = error instanceof Error ? error.message : "Internal server error";
     return NextResponse.json(

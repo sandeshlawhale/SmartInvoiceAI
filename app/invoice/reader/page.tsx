@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { PreviewDesk } from "@/components/invoice/preview-desk";
 import { Clock, ScanLine, FileText } from "lucide-react";
 import type { Seller, InvoiceItem } from "@/types";
+import { showIfLimitReached } from "@/store/useAccountStore";
 
 interface InvoiceData {
   invoice?: {
@@ -141,6 +142,7 @@ export default function InvoiceReaderPage() {
         }),
       });
 
+      if (await showIfLimitReached(response)) return;
       if (response.ok) {
         toast({
           title: "Success",

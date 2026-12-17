@@ -48,6 +48,7 @@ import { paymentPlanError } from "@/lib/payments";
 import { UNITS, normalizeName } from "@/lib/product-utils";
 import { cleanIncludes, parseDuration, productIncludes, resolveItemPeriods, unlinkDefaultDates } from "@/lib/service-period";
 import { useModalStore } from "@/store/useModalStore";
+import { showIfLimitReached } from "@/store/useAccountStore";
 
 // Defined outside the component so the comboboxes don't refetch on every render
 const searchSellers = async (query: string) => {
@@ -499,6 +500,7 @@ function InvoiceGeneratorContent() {
         body: JSON.stringify({ text: aiInput, currency }),
       });
 
+      if (await showIfLimitReached(response)) return;
       if (!response.ok) {
         throw new Error("AI processing failed");
       }
@@ -643,6 +645,7 @@ function InvoiceGeneratorContent() {
         }),
       });
 
+      if (await showIfLimitReached(response)) return;
       if (response.ok) {
         const { newProducts = [] }: { newProducts?: string[] } = await response.json();
         toast({

@@ -41,6 +41,7 @@ import {
 import { InvoicePreview } from "@/components/invoice-preview";
 import type { InvoiceDesign } from "@/lib/invoice-design";
 import { Textarea } from "@/components/ui/textarea";
+import { showIfLimitReached } from "@/store/useAccountStore";
 
 export default function InvoiceTrackerPage() {
   const router = useRouter();
@@ -258,6 +259,7 @@ export default function InvoiceTrackerPage() {
         }),
       });
 
+      if (await showIfLimitReached(response)) return;
       if (response.ok) {
         toast({
           title: "Email Sent Successfully",
