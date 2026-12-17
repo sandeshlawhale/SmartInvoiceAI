@@ -27,6 +27,7 @@ const PAGES: Record<string, { title: string; intro: string }> = {
   },
   "/admin": { title: "Admin Overview", intro: "Accounts and usage across the whole app" },
   "/admin/users": { title: "Users", intro: "Everyone who has an account, and how much they use it" },
+  "/admin/plans": { title: "Plans", intro: "The plans accounts can be on, with their prices and limits" },
 };
 
 /** Opens the sidebar on phones and tablets. */

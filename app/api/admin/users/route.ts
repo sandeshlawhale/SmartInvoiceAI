@@ -4,6 +4,8 @@ import { indiaMonthStart, requireAdmin } from "@/lib/admin";
 import { isAdmin } from "@/lib/admin-emails";
 import Invoice from "@/models/Invoice";
 import User from "@/models/User";
+import Plan from "@/models/Plan";
+import { defaultPlan } from "@/lib/plans";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +39,7 @@ export async function GET(request: NextRequest) {
     const page = Math.min(requested >= 1 ? requested : 1, totalPages);
 
     const users = await User.find(query)
-      .select("name email googleId password emailVerified createdAt")
+      .select("name email googleId password emailVerified createdAt planId planAssignedAt planNote")
       .sort({ createdAt: -1, _id: -1 })
       .skip((page - 1) * PAGE_SIZE)
       .limit(PAGE_SIZE)
@@ -64,6 +66,12 @@ export async function GET(request: NextRequest) {
     ]);
     const usageOf = new Map(usage.map((row) => [String(row._id), row]));
 
+    const fallback = await defaultPlan();
+    const plans = await Plan.find({ _id: { $in: users.map((user) => user.planId).filter(Boolean) } })
+      .select("name price isPublic")
+      .lean();
+    const planOf = new Map(plans.map((plan) => [String(plan._id), plan]));
+
     const items = users.map((user) => {
       const used = usageOf.get(String(user._id));
       return {
@@ -74,6 +82,12 @@ export async function GET(request: NextRequest) {
         verified: user.emailVerified === true,
         isAdmin: isAdmin({ email: user.email, verified: user.emailVerified }),
         createdAt: user.createdAt,
+        plan: (() => {
+          const plan = (user.planId && planOf.get(String(user.planId))) || fallback;
+          return { _id: String(plan._id), name: plan.name, price: plan.price, isPublic: plan.isPublic };
+        })(),
+        planAssignedAt: user.planAssignedAt ?? null,
+        planNote: user.planNote ?? "",
         invoices: used?.invoices ?? 0,
         invoicesThisMonth: used?.invoicesThisMonth ?? 0,
         emailsThisMonth: used?.emailsThisMonth ?? 0,

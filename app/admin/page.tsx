@@ -6,6 +6,10 @@ import { DashboardLayout } from "@/components/layout/dashboard-layout";
 import { StatGrid, StatsSkeleton, SummaryCard } from "@/components/dashboard/stats";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
+import { PlanBadge } from "@/components/admin/plan-badge";
+import { formatPrice } from "@/components/admin/plan-types";
+import { formatCurrency } from "@/lib/utils";
+import Link from "next/link";
 import { Activity, FileText, UserPlus, Users } from "lucide-react";
 
 interface Overview {
@@ -19,6 +23,10 @@ interface Overview {
   };
   invoices: { total: number; thisMonth: number; emailsThisMonth: number };
   chart: { month: string; signups: number; invoices: number }[];
+  plans: { _id: string; name: string; price: number; interval: "month" | "year"; isPublic: boolean; users: number }[];
+  paidUsers: number;
+  customUsers: number;
+  planValuePerMonth: number;
 }
 
 const tick = { fontSize: 12, fill: "hsl(var(--muted-foreground))" };
@@ -51,7 +59,7 @@ export default function AdminOverviewPage() {
     );
   }
 
-  const { users, invoices, chart } = data;
+  const { users, invoices, chart, plans } = data;
 
   return (
     <DashboardLayout>
@@ -130,15 +138,46 @@ export default function AdminOverviewPage() {
           </div>
         </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Plans and Revenue</CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            Every account is on the free plan for now. Paid and custom plans, revenue and profit
-            show up here once plans and payments are added.
-          </CardContent>
-        </Card>
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]">
+          <Card>
+            <CardHeader className="flex-row items-center justify-between space-y-0">
+              <CardTitle>Accounts by Plan</CardTitle>
+              <Link href="/admin/plans" className="text-[13px] font-medium text-link hover:underline">
+                Manage plans
+              </Link>
+            </CardHeader>
+            <CardContent className="pb-2 pt-1">
+              <ul className="divide-y">
+                {plans.map((plan) => (
+                  <li key={plan._id} className="flex items-center justify-between gap-4 py-3 text-sm">
+                    <span className="min-w-0">
+                      <span className="flex flex-wrap items-center gap-1.5 font-medium">
+                        {plan.name}
+                        {!plan.isPublic && <PlanBadge>Custom</PlanBadge>}
+                      </span>
+                      <span className="block text-[13px] text-muted-foreground">{formatPrice(plan)}</span>
+                    </span>
+                    <span className="font-semibold tabular-nums">
+                      {plan.users} {plan.users === 1 ? "account" : "accounts"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+          <SummaryCard
+            title="Paid Plans"
+            rows={[
+              ["Accounts on paid plans", String(data.paidUsers)],
+              ["Accounts on custom plans", String(data.customUsers)],
+              ["Plan value per month", formatCurrency(data.planValuePerMonth)],
+            ]}
+          />
+        </div>
+        <p className="text-[13px] text-muted-foreground">
+          Plan value is what paid accounts are on, not money received. Revenue and profit show up
+          once payments are connected.
+        </p>
       </div>
     </DashboardLayout>
   );

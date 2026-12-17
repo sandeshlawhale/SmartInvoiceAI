@@ -1,4 +1,4 @@
-import { Schema, Document, Model } from "mongoose";
+import mongoose, { Schema, Document, Model } from "mongoose";
 import { defineModel } from "@/lib/define-model";
 
 export interface IUser extends Document {
@@ -9,6 +9,11 @@ export interface IUser extends Document {
   googleId?: string;
   /** The person proved they own the email, by signing in with Google */
   emailVerified?: boolean;
+  /** Missing means the default plan */
+  planId?: mongoose.Types.ObjectId;
+  planAssignedAt?: Date;
+  /** Why an admin gave this plan, e.g. the deal agreed */
+  planNote?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -38,6 +43,17 @@ const UserSchema: Schema = new Schema(
     emailVerified: {
       type: Boolean,
       default: false,
+    },
+    planId: {
+      type: Schema.Types.ObjectId,
+      ref: "Plan",
+    },
+    planAssignedAt: {
+      type: Date,
+    },
+    planNote: {
+      type: String,
+      trim: true,
     },
   },
   {

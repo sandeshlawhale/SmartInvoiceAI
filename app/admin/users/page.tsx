@@ -14,7 +14,10 @@ import {
 } from "@/components/ui/table";
 import { usePagedList } from "@/hooks/use-paged-list";
 import { formatDate } from "@/lib/utils";
-import { Search } from "lucide-react";
+import { IconAction } from "@/components/ui/icon-action";
+import { AssignPlanDialog } from "@/components/admin/assign-plan-dialog";
+import { PlanBadge } from "@/components/admin/plan-badge";
+import { CreditCard, Search } from "lucide-react";
 
 interface AdminUser {
   _id: string;
@@ -24,6 +27,9 @@ interface AdminUser {
   verified: boolean;
   isAdmin: boolean;
   createdAt: string;
+  plan: { _id: string; name: string; price: number; isPublic: boolean };
+  planAssignedAt: string | null;
+  planNote: string;
   invoices: number;
   invoicesThisMonth: number;
   emailsThisMonth: number;
@@ -35,6 +41,7 @@ const SIGN_IN = { google: "Google", password: "Password", both: "Google and pass
 export default function AdminUsersPage() {
   const [typed, setTyped] = useState("");
   const [search, setSearch] = useState("");
+  const [changing, setChanging] = useState<AdminUser | null>(null);
 
   // Searches once typing pauses, not on every key
   useEffect(() => {
@@ -73,12 +80,14 @@ export default function AdminUsersPage() {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>User</TableHead>
+              <TableHead>Plan</TableHead>
               <TableHead>Sign-in</TableHead>
               <TableHead>Joined</TableHead>
               <TableHead className="text-right">Invoices</TableHead>
               <TableHead className="text-right">This month</TableHead>
               <TableHead className="text-right">Emails this month</TableHead>
               <TableHead>Last invoice</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -96,6 +105,17 @@ export default function AdminUsersPage() {
                     </span>
                     <span className="block text-[13px] text-muted-foreground">{user.email}</span>
                   </TableCell>
+                  <TableCell className="min-w-[120px]">
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      {user.plan.name}
+                      {!user.plan.isPublic && <PlanBadge>Custom</PlanBadge>}
+                    </span>
+                    {user.planNote && (
+                      <span className="block max-w-[200px] truncate text-[12px] text-muted-foreground" title={user.planNote}>
+                        {user.planNote}
+                      </span>
+                    )}
+                  </TableCell>
                   <TableCell className="whitespace-nowrap">
                     {SIGN_IN[user.signIn]}
                     {!user.verified && (
@@ -111,10 +131,19 @@ export default function AdminUsersPage() {
                   <TableCell className="whitespace-nowrap text-muted-foreground">
                     {user.lastInvoiceAt ? formatDate(user.lastInvoiceAt) : "-"}
                   </TableCell>
+                  <TableCell>
+                    <div className="flex justify-end">
+                      <IconAction
+                        icon={CreditCard}
+                        label={`Change plan for ${user.name}`}
+                        onClick={() => setChanging(user)}
+                      />
+                    </div>
+                  </TableCell>
                 </TableRow>
               ))
             ) : (
-              <EmptyRow colSpan={7} title={search ? "No users match" : "No users yet"}>
+              <EmptyRow colSpan={9} title={search ? "No users match" : "No users yet"}>
                 {search ? "Try another name or email." : undefined}
               </EmptyRow>
             )}
@@ -130,6 +159,7 @@ export default function AdminUsersPage() {
           setPage={list.setPage}
         />
       </ListCard>
+      <AssignPlanDialog account={changing} onClose={() => setChanging(null)} onSaved={list.refresh} />
     </DashboardLayout>
   );
 }

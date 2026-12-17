@@ -22,6 +22,7 @@ import {
   User as UserIcon,
   ShieldCheck,
   UsersRound,
+  Layers,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Brand } from "@/components/brand";
@@ -66,6 +67,7 @@ const adminNavigation = {
   items: [
     { name: "Overview", href: "/admin", icon: ShieldCheck },
     { name: "Users", href: "/admin/users", icon: UsersRound },
+    { name: "Plans", href: "/admin/plans", icon: Layers },
   ],
 };
 

@@ -3,6 +3,8 @@ import { connectDB } from "@/lib/db";
 import { indiaMonthStart, requireAdmin } from "@/lib/admin";
 import Invoice from "@/models/Invoice";
 import User from "@/models/User";
+import Plan from "@/models/Plan";
+import { defaultPlan, isPaid, monthlyPrice, usersPerPlan } from "@/lib/plans";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +47,24 @@ export async function GET() {
       countByMonth(Invoice, chartStart),
     ]);
 
+    const fallback = await defaultPlan();
+    const [allPlans, counts] = await Promise.all([
+      Plan.find().sort({ price: 1, createdAt: 1 }).lean(),
+      usersPerPlan(String(fallback._id)),
+    ]);
+    const plans = allPlans
+      .map((plan) => ({
+        _id: String(plan._id),
+        name: plan.name,
+        price: plan.price,
+        interval: plan.interval,
+        isPublic: plan.isPublic,
+        users: counts.get(String(plan._id)) ?? 0,
+      }))
+      // Archived plans nobody is on are not worth a row
+      .filter((plan, i) => plan.users > 0 || !allPlans[i].archived);
+    const paid = plans.filter(isPaid);
+
     const chart = Array.from({ length: CHART_MONTHS }, (_, i) => {
       const start = indiaMonthStart(CHART_MONTHS - 1 - i);
       const key = monthKey(start);
@@ -70,6 +90,11 @@ export async function GET() {
         emailsThisMonth,
       },
       chart,
+      plans,
+      paidUsers: paid.reduce((sum, plan) => sum + plan.users, 0),
+      customUsers: plans.filter((plan) => !plan.isPublic).reduce((sum, plan) => sum + plan.users, 0),
+      // What paid accounts are on, not money received: payments are not connected yet
+      planValuePerMonth: paid.reduce((sum, plan) => sum + monthlyPrice(plan) * plan.users, 0),
     });
   } catch (error: unknown) {
     console.error("Admin overview error:", error);
