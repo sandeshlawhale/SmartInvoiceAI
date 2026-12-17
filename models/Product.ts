@@ -93,7 +93,8 @@ const ProductSchema: Schema = new Schema(
   }
 );
 
-ProductSchema.index({ userId: 1 });
+// For the product list, newest first
+ProductSchema.index({ userId: 1, createdAt: -1, _id: -1 });
 
 const Product = defineModel<Model<IProduct>>("Product", ProductSchema);
 

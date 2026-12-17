@@ -69,6 +69,8 @@ const CustomerSchema: Schema = new Schema(
 );
 
 CustomerSchema.index({ userId: 1, name: 1 });
+// For the customer list, newest first
+CustomerSchema.index({ userId: 1, createdAt: -1, _id: -1 });
 
 const Customer = defineModel<Model<ICustomer>>("Customer", CustomerSchema);
 

@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -50,6 +50,64 @@ export function ListCard({
       </div>
       {children}
     </Card>
+  );
+}
+
+/** "21-40 of 53" with buttons to change the page. Hidden when everything fits on one page. */
+export function Pagination({
+  label,
+  page,
+  pageSize,
+  total,
+  totalPages,
+  loading,
+  setPage,
+}: {
+  label: string;
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  loading: boolean;
+  setPage: (page: number) => void;
+}) {
+  if (totalPages <= 1) return null;
+  const first = (page - 1) * pageSize + 1;
+
+  return (
+    <nav
+      aria-label={label}
+      className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3 text-[13px] text-muted-foreground"
+    >
+      <p className="tabular-nums">
+        {first}-{Math.min(first + pageSize - 1, total)} of {total}
+      </p>
+      <div className="flex items-center gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label="Previous page"
+          disabled={loading || page <= 1}
+          onClick={() => setPage(page - 1)}
+        >
+          <ChevronLeft className="h-4 w-4" />
+          <span className="max-sm:hidden">Previous</span>
+        </Button>
+        <span aria-live="polite" className="whitespace-nowrap tabular-nums">
+          Page {page} of {totalPages}
+        </span>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label="Next page"
+          disabled={loading || page >= totalPages}
+          onClick={() => setPage(page + 1)}
+        >
+          <span className="max-sm:hidden">Next</span>
+          <ChevronRight className="h-4 w-4" />
+        </Button>
+      </div>
+    </nav>
   );
 }
 

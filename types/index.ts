@@ -191,3 +191,13 @@ export interface Seller {
   updatedAt?: string;
 }
 
+
+/** One page of a list, as the API returns it for ?page= */
+export interface PagedList<T> {
+  items: T[];
+  /** Records on all pages together */
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}

@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { DashboardLayout } from "@/components/layout/dashboard-layout";
 import {
   EmptyRow,
   ListCard,
   ListSkeleton,
   PageAction,
+  Pagination,
 } from "@/components/layout/list-page";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IconAction } from "@/components/ui/icon-action";
@@ -20,36 +21,22 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { usePagedList } from "@/hooks/use-paged-list";
 import { useToast } from "@/hooks/use-toast";
 import { Edit, Trash2 } from "lucide-react";
 import type { Customer } from "@/types";
 
 export default function CustomersPage() {
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [loading, setLoading] = useState(true);
-  const { onOpenCustomerModal } = useModalStore();
+  const list = usePagedList<Customer>("/api/customers");
+  const { items: customers, total } = list;
+  const { onOpenCustomerModal, editingCustomer } = useModalStore();
   const { toast } = useToast();
 
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [customerToDelete, setCustomerToDelete] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchCustomers();
-  }, []);
-
-  const fetchCustomers = async () => {
-    try {
-      const response = await fetch("/api/customers");
-      if (response.ok) {
-        const data = await response.json();
-        setCustomers(data);
-      }
-    } catch (error) {
-      console.error("Error fetching customers:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
+  // A new customer is first in the list, an edited one stays where it is
+  const handleSaved = () => (editingCustomer ? list.refresh() : list.setPage(1));
 
   const handleDeleteClick = (id: string) => {
     setCustomerToDelete(id);
@@ -69,7 +56,7 @@ export default function CustomersPage() {
           title: "Success",
           description: "Customer deleted successfully",
         });
-        fetchCustomers();
+        list.refresh();
       } else {
         throw new Error("Failed to delete customer");
       }
@@ -85,7 +72,7 @@ export default function CustomersPage() {
     }
   };
 
-  if (loading) {
+  if (list.firstLoad) {
     return (
       <DashboardLayout>
         <ListSkeleton />
@@ -98,7 +85,7 @@ export default function CustomersPage() {
       <div>
         <ListCard
           title="Customer List"
-          aside={`${customers.length} ${customers.length === 1 ? "customer" : "customers"}`}
+          aside={`${total} ${total === 1 ? "customer" : "customers"}`}
         >
           <Table>
             <TableHeader>
@@ -140,9 +127,10 @@ export default function CustomersPage() {
               )}
             </TableBody>
           </Table>
+          <Pagination {...list} label="Customer pages" />
         </ListCard>
 
-        <CustomerDialog onSuccess={fetchCustomers} />
+        <CustomerDialog onSuccess={handleSaved} />
 
         <ConfirmDialog
           open={isDeleteDialogOpen}

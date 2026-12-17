@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import Product from "@/models/Product";
+import { findList } from "@/lib/list-query";
 import { toCurrency } from "@/lib/currency";
 import { cleanDuration, productIncludes } from "@/lib/service-period";
 import { isProductNameTaken } from "@/lib/sync-products";
@@ -17,17 +18,9 @@ export async function GET(request: NextRequest) {
 
     await connectDB();
 
-    const { searchParams } = new URL(request.url);
-    const search = searchParams.get("search");
-
-    const query: { userId: string; name?: { $regex: string; $options: string } } = { userId: session.user.id };
-
-    if (search) {
-      query.name = { $regex: search, $options: "i" };
-    }
-
-    const products = await Product.find(query).sort({
-      createdAt: -1,
+    const products = await findList(Product, session.user.id, new URL(request.url).searchParams, {
+      search: ["name"],
+      filters: ["type", "category"],
     });
 
     return NextResponse.json(products, { status: 200 });

@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { DashboardLayout } from "@/components/layout/dashboard-layout";
 import {
   EmptyRow,
   ListCard,
   ListSkeleton,
   PageAction,
+  Pagination,
 } from "@/components/layout/list-page";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IconAction } from "@/components/ui/icon-action";
@@ -21,35 +22,21 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatPrice } from "@/lib/utils";
+import { usePagedList } from "@/hooks/use-paged-list";
 import { useToast } from "@/hooks/use-toast";
 import { Edit, Trash2 } from "lucide-react";
 import { cleanIncludes, formatDuration, parseDuration } from "@/lib/service-period";
 import type { Product } from "@/types";
 
 export default function ProductsPage() {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-  const { onOpenProductModal } = useModalStore();
+  const list = usePagedList<Product>("/api/products");
+  const { items: products, total } = list;
+  const { onOpenProductModal, editingProduct } = useModalStore();
   const [idToDelete, setIdToDelete] = useState<string | null>(null);
   const { toast } = useToast();
 
-  useEffect(() => {
-    fetchProducts();
-  }, []);
-
-  const fetchProducts = async () => {
-    try {
-      const response = await fetch("/api/products");
-      if (response.ok) {
-        const data = await response.json();
-        setProducts(data);
-      }
-    } catch (error) {
-      console.error("Error fetching products:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
+  // A new product is first in the list, an edited one stays where it is
+  const handleSaved = () => (editingProduct ? list.refresh() : list.setPage(1));
 
   const confirmDelete = async () => {
     const id = idToDelete;
@@ -66,7 +53,7 @@ export default function ProductsPage() {
           title: "Success",
           description: "Product deleted successfully",
         });
-        fetchProducts();
+        list.refresh();
       } else {
         throw new Error("Failed to delete product");
       }
@@ -79,7 +66,7 @@ export default function ProductsPage() {
     }
   };
 
-  if (loading) {
+  if (list.firstLoad) {
     return (
       <DashboardLayout>
         <ListSkeleton />
@@ -92,7 +79,7 @@ export default function ProductsPage() {
       <div>
         <ListCard
           title="Product List"
-          aside={`${products.length} ${products.length === 1 ? "product or service" : "products and services"}`}
+          aside={`${total} ${total === 1 ? "product or service" : "products and services"}`}
         >
           <Table>
             <TableHeader>
@@ -167,9 +154,10 @@ export default function ProductsPage() {
               )}
             </TableBody>
           </Table>
+          <Pagination {...list} label="Product pages" />
         </ListCard>
 
-        <ProductDialog products={products} onSuccess={fetchProducts} />
+        <ProductDialog onSuccess={handleSaved} />
 
         <ConfirmDialog
           open={idToDelete !== null}
