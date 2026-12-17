@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import Invoice from "@/models/Invoice";
 import nodemailer from "nodemailer";
+import { recordUsage } from "@/lib/usage";
 
 export async function POST(request: NextRequest) {
   try {
@@ -125,6 +126,7 @@ export async function POST(request: NextRequest) {
     }
 
     await invoice.save();
+    await recordUsage(session.user.id, "emailsSent");
 
     return NextResponse.json({
       success: true,

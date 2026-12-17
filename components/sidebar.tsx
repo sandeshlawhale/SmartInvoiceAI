@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
@@ -23,6 +23,7 @@ import {
   ShieldCheck,
   UsersRound,
   Layers,
+  Gauge,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Brand } from "@/components/brand";
@@ -30,9 +31,11 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useAccountStore } from "@/store/useAccountStore";
 
 const navigation = [
   { items: [{ name: "Dashboard", href: "/dashboard", icon: LayoutDashboard }] },
@@ -88,6 +91,17 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const ThemeIcon = isDark ? Sun : Moon;
   const user = session?.user as { name?: string | null; email?: string | null; image?: string | null } | undefined;
   const sections = session?.user?.isAdmin ? [...navigation, adminNavigation] : navigation;
+  const { account, load, openSettings } = useAccountStore();
+
+  useEffect(() => {
+    if (session) load();
+  }, [session, load]);
+
+  // Opened from the drawer on phones: close the drawer so the window is in front
+  const open = (section: "usage" | "account") => {
+    onNavigate?.();
+    openSettings(section);
+  };
 
   return (
     <div className="flex h-full flex-col bg-card">
@@ -147,11 +161,32 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             </Avatar>
             <span className="min-w-0 flex-1 leading-tight">
               <span className="block truncate text-sm font-semibold">{user?.name}</span>
-              <span className="block truncate text-xs text-muted-foreground">{user?.email}</span>
+              <span className="mt-0.5 flex h-[18px] items-center">
+                {account ? (
+                  <span className="truncate rounded-full bg-info-bg px-2 text-[11px] font-medium leading-[18px] text-info">
+                    {account.plan.name}
+                  </span>
+                ) : (
+                  <span className="h-[18px] w-12 animate-pulse rounded-full bg-muted" />
+                )}
+              </span>
             </span>
             <ChevronUp className="h-4 w-4 shrink-0 text-muted-foreground" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-56" side="top">
+            <div className="px-2 py-1.5">
+              <p className="truncate text-xs text-muted-foreground">{user?.email}</p>
+            </div>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => open("usage")}>
+              <Gauge className="mr-2 h-4 w-4" />
+              Usage
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => open("account")}>
+              <Settings className="mr-2 h-4 w-4" />
+              Settings
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => setTheme(isDark ? "light" : "dark")}>
               <ThemeIcon className="mr-2 h-4 w-4" />
               {isDark ? "Light mode" : "Dark mode"}

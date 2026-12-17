@@ -16,6 +16,7 @@ import type { Invoice as InvoiceData, PaymentPart } from "@/types";
 import { invoiceNumberError, isDuplicateKeyError, nextInvoiceNumber } from "@/lib/invoice-number";
 import { keepCurrentDesign } from "@/lib/design-store";
 import { addMissingProducts } from "@/lib/sync-products";
+import { recordUsage } from "@/lib/usage";
 
 interface InvoiceRequestBody {
   /** Leave empty to get the next number in the series */
@@ -207,6 +208,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    await recordUsage(userId, "invoicesCreated");
     const newProducts = await addMissingProducts(userId, items, currency);
 
     return NextResponse.json({ ...invoice.toObject(), newProducts }, { status: 201 });

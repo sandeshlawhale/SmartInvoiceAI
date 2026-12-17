@@ -3,6 +3,7 @@
 import React, { useCallback, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Sidebar } from "@/components/sidebar";
+import { SettingsDialog } from "@/components/account/settings-dialog";
 import { MenuContext, PageHeader } from "@/components/layout/page-header";
 import { cn } from "@/lib/utils";
 
@@ -52,6 +53,8 @@ export function DashboardLayout({ children, actions, ownHeader }: DashboardLayou
           </main>
         </div>
       </MenuContext.Provider>
+
+      <SettingsDialog />
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { getExchangeRate } from "@/lib/exchange-rate";
 import { normalizeName } from "@/lib/product-utils";
 import { cleanDuration, cleanIncludes, parseDuration } from "@/lib/service-period";
 import type { Duration, IncludedEntry } from "@/types";
+import { recordUsage } from "@/lib/usage";
 
 export async function POST(request: NextRequest) {
   try {
@@ -150,6 +151,7 @@ Return ONLY valid JSON in this exact format:
       });
     }
 
+    await recordUsage(session.user.id, "aiFills");
     return NextResponse.json(parsedData, { status: 200 });
   } catch (error: unknown) {
     console.error("AI fill-invoice error:", error);
