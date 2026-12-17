@@ -20,6 +20,8 @@ import {
   Sun,
   ChevronUp,
   User as UserIcon,
+  ShieldCheck,
+  UsersRound,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Brand } from "@/components/brand";
@@ -58,6 +60,15 @@ const navigation = [
   },
 ];
 
+/** Only for admins. The admin pages and APIs check this again themselves. */
+const adminNavigation = {
+  title: "Admin",
+  items: [
+    { name: "Overview", href: "/admin", icon: ShieldCheck },
+    { name: "Users", href: "/admin/users", icon: UsersRound },
+  ],
+};
+
 interface NavItem {
   name: string;
   href: string;
@@ -74,13 +85,14 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const isDark = resolvedTheme === "dark";
   const ThemeIcon = isDark ? Sun : Moon;
   const user = session?.user as { name?: string | null; email?: string | null; image?: string | null } | undefined;
+  const sections = session?.user?.isAdmin ? [...navigation, adminNavigation] : navigation;
 
   return (
     <div className="flex h-full flex-col bg-card">
       <Brand className="h-16 shrink-0 px-5" />
 
       <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 pb-4 pt-1">
-        {navigation.map(({ title, items }) => (
+        {sections.map(({ title, items }) => (
           <div key={title || "home"}>
             {title && (
               <h2 className="px-2.5 pb-1.5 pt-[18px] text-xs font-medium text-muted-foreground">

@@ -7,6 +7,8 @@ export interface IUser extends Document {
   /** Missing for accounts created with Google. */
   password?: string;
   googleId?: string;
+  /** The person proved they own the email, by signing in with Google */
+  emailVerified?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -32,6 +34,10 @@ const UserSchema: Schema = new Schema(
       type: String,
       unique: true,
       sparse: true,
+    },
+    emailVerified: {
+      type: Boolean,
+      default: false,
     },
   },
   {

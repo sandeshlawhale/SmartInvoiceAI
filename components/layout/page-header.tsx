@@ -25,6 +25,8 @@ const PAGES: Record<string, { title: string; intro: string }> = {
     title: "Email Template",
     intro: "Configure the default subject, message, and review links for your invoice emails.",
   },
+  "/admin": { title: "Admin Overview", intro: "Accounts and usage across the whole app" },
+  "/admin/users": { title: "Users", intro: "Everyone who has an account, and how much they use it" },
 };
 
 /** Opens the sidebar on phones and tablets. */

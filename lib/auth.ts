@@ -4,6 +4,7 @@ import GoogleProvider, { GoogleProfile } from "next-auth/providers/google";
 import { connectDB } from "./db";
 import User from "@/models/User";
 import bcrypt from "bcryptjs";
+import { isAdmin, normalizeEmail } from "./admin-emails";
 
 const googleClientId = process.env.GOOGLE_CLIENT_ID;
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
@@ -14,18 +15,30 @@ const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
  */
 async function handleGoogleSignIn(profile: GoogleProfile): Promise<boolean | string> {
   if (!profile.email || !profile.email_verified) return false;
+  const email = normalizeEmail(profile.email);
 
   await connectDB();
 
-  if (await User.exists({ googleId: profile.sub })) return true;
+  const knownUser = await User.findOne({ googleId: profile.sub });
+  if (knownUser) {
+    // Google vouches for its own email. It can differ from the account's if
+    // the person changed it at Google since.
+    const verified = knownUser.email === email;
+    if (knownUser.emailVerified !== verified) {
+      knownUser.emailVerified = verified;
+      await knownUser.save();
+    }
+    return true;
+  }
 
-  const existingUser = await User.findOne({ email: profile.email });
+  const existingUser = await User.findOne({ email });
 
   if (!existingUser) {
     await User.create({
-      name: profile.name || profile.email,
-      email: profile.email,
+      name: profile.name || email,
+      email,
       googleId: profile.sub,
+      emailVerified: true,
     });
     return true;
   }
@@ -38,6 +51,7 @@ async function handleGoogleSignIn(profile: GoogleProfile): Promise<boolean | str
   }
 
   existingUser.googleId = profile.sub;
+  existingUser.emailVerified = true;
   await existingUser.save();
   return true;
 }
@@ -72,7 +86,7 @@ export const authOptions: NextAuthOptions = {
           await connectDB();
           console.log("[Auth] DB Connected");
 
-          const user = await User.findOne({ email: credentials.email });
+          const user = await User.findOne({ email: normalizeEmail(credentials.email) });
 
           if (!user) {
             console.log("[Auth] User not found");
@@ -99,6 +113,7 @@ export const authOptions: NextAuthOptions = {
             id: user._id.toString(),
             email: user.email,
             name: user.name,
+            verified: user.emailVerified === true,
           };
         } catch (error) {
           console.error("[Auth] Error in authorize:", error);
@@ -130,10 +145,12 @@ export const authOptions: NextAuthOptions = {
         token.id = dbUser._id.toString();
         token.email = dbUser.email;
         token.name = dbUser.name;
+        token.verified = dbUser.emailVerified === true;
       } else if (user) {
         token.id = user.id;
         token.email = user.email;
         token.name = user.name;
+        token.verified = user.verified === true;
       }
       return token;
     },
@@ -142,6 +159,8 @@ export const authOptions: NextAuthOptions = {
         session.user.id = token.id as string;
         session.user.email = token.email as string;
         session.user.name = token.name as string;
+        // Worked out on every request, so editing ADMIN_EMAILS needs no new login
+        session.user.isAdmin = isAdmin(token);
       }
       return session;
     },
