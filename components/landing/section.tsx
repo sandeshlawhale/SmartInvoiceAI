@@ -13,7 +13,7 @@ interface SectionProps {
 
 export function Section({ id, className, label, children }: SectionProps) {
   return (
-    <section id={id} aria-label={label} className={cn("py-20 md:py-28", className)}>
+    <section id={id} aria-label={label} className={cn("py-14 md:py-20", className)}>
       <div className={container}>{children}</div>
     </section>
   );

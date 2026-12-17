@@ -69,7 +69,7 @@ export function FinePrint() {
         intro="The details that make a tax invoice valid, and the ones that get it paid, are built in. Nothing to look up, nothing to calculate."
       />
 
-      <ul className="mt-14 grid gap-4 lg:grid-cols-12">
+      <ul className="mt-10 grid gap-4 md:mt-12 lg:grid-cols-12">
         <Card
           className="lg:col-span-7"
           title="CGST and SGST, or IGST."
@@ -188,7 +188,7 @@ export function FinePrint() {
         </Card>
       </ul>
 
-      <div className="mt-10 flex flex-wrap items-center gap-2">
+      <div className="mt-8 flex flex-wrap items-center gap-2">
         <p className="mr-2 font-ledger text-xs uppercase tracking-[0.14em] text-muted-foreground">Also included</p>
         <ul className="contents">
           {MORE.map((item) => (

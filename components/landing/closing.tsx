@@ -27,7 +27,7 @@ export function Closing() {
   }, []);
 
   return (
-    <Section label="Get started" className="pb-24 md:pb-32">
+    <Section label="Get started" className="pb-16 md:pb-24">
       <div className="relative overflow-hidden rounded-[28px] bg-primary px-6 py-12 text-primary-foreground sm:px-12 md:py-16 dark:bg-[hsl(222_47%_11%)] dark:text-foreground dark:ring-1 dark:ring-border">
         <div aria-hidden="true" className="ledger-ruling absolute inset-0 opacity-50 [--foreground:0_0%_100%]" />
         <div className="relative grid items-end gap-12 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">

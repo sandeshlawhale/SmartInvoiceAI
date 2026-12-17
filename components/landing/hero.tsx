@@ -14,7 +14,7 @@ export function Hero() {
       <div aria-hidden="true" className="ledger-ruling pointer-events-none absolute inset-0" />
       <div aria-hidden="true" className="pointer-events-none absolute -right-40 top-20 h-[520px] w-[520px] rounded-full bg-primary/10 blur-3xl dark:bg-primary/15" />
 
-      <div className={`${container} relative grid items-start gap-14 pb-20 pt-12 md:pt-16 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-16 lg:pb-28 lg:pt-20`}>
+      <div className={`${container} relative grid items-start gap-14 pb-14 pt-12 md:pt-16 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-16 lg:pb-20 lg:pt-20`}>
         <div className="lg:sticky lg:top-28">
           <Link
             href="/#pricing"

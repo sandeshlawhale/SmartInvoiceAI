@@ -94,7 +94,7 @@ export function Lifecycle() {
         intro="From the first line you type to the last rupee you collect, the same invoice moves through the app. Here is each stop, as it really looks."
       />
 
-      <div className="mt-16 grid gap-10 lg:mt-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16">
+      <div className="mt-10 grid gap-10 md:mt-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16">
         <ol className="relative">
           {STEPS.map((step, i) => (
             <li
@@ -103,7 +103,7 @@ export function Lifecycle() {
                 stepRefs.current[i] = node;
               }}
               data-step={i}
-              className="relative flex flex-col justify-center pb-16 last:pb-0 lg:min-h-[78vh] lg:pb-0"
+              className="relative flex flex-col justify-center pb-14 last:pb-0 lg:min-h-[70vh] lg:pb-0 lg:first:min-h-[52vh] lg:first:justify-start lg:last:min-h-[60vh] lg:last:justify-start lg:last:pt-[12vh]"
             >
               <div
                 className={cn(

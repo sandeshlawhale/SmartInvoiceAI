@@ -43,7 +43,7 @@ export function Proof() {
         </p>
       </div>
 
-      <div className="mt-14 [perspective:2000px]">
+      <div className="mt-10 md:mt-12 [perspective:2000px]">
         <motion.div
           ref={frameRef}
           style={reduced ? undefined : { rotateX, scale, transformOrigin: "50% 100%" }}

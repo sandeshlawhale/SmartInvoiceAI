@@ -18,7 +18,7 @@ export function Pricing() {
         intro="The free plan, written up the only way we know how. Read it down to the bottom line."
       />
 
-      <div className="mt-14 grid items-start gap-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-10">
+      <div className="mt-10 grid items-start gap-8 md:mt-12 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-10">
         {/* The free plan, as a tax invoice */}
         <article aria-label="Free plan" className="paper-shadow relative rounded-2xl bg-paper p-6 text-[14px] text-slate-600 sm:p-9">
           <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
