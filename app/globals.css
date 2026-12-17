@@ -35,6 +35,7 @@
     --bad-bg: 0 86% 96%;
     --neu: 215 25% 32%;
     --neu-bg: 210 40% 95%;
+    --paper: 0 0% 100%;
     --radius: 0.5rem;
   }
 
@@ -70,6 +71,7 @@
     --bad-bg: 0 45% 16%;
     --neu: 213 27% 80%;
     --neu-bg: 217 28% 17%;
+    --paper: 220 20% 93%;
     color-scheme: dark;
   }
 
@@ -93,6 +95,56 @@
     outline: 2px solid hsl(var(--ring));
     outline-offset: 2px;
   }
+}
+
+/* Landing page details, drawn from paper invoices and account books */
+@layer components {
+  /* Ruled lines and a margin, like a page of an account book; fades out at the edges */
+  .ledger-ruling {
+    background-image:
+      linear-gradient(to right, transparent 63px, hsl(350 80% 55% / 0.16) 63px, hsl(350 80% 55% / 0.16) 64px, transparent 64px, transparent 67px, hsl(350 80% 55% / 0.16) 67px, hsl(350 80% 55% / 0.16) 68px, transparent 68px),
+      repeating-linear-gradient(to bottom, transparent 0 35px, hsl(var(--foreground) / 0.055) 35px 36px);
+    mask-image: radial-gradient(120% 90% at 30% 0%, #000 35%, transparent 80%);
+  }
+  .paper-shadow {
+    box-shadow:
+      0 1px 0 hsl(220 20% 80% / 0.6),
+      0 2px 4px -1px rgb(15 23 42 / 0.08),
+      0 24px 48px -16px rgb(15 23 42 / 0.22);
+  }
+  .dark .paper-shadow {
+    box-shadow:
+      0 2px 4px -1px rgb(0 0 0 / 0.5),
+      0 30px 60px -20px rgb(0 0 0 / 0.7),
+      0 0 80px -10px hsl(217 91% 60% / 0.18);
+  }
+  /* Ink grain for rubber stamps */
+  .stamp-ink {
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.6'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+    mask-size: 160px 160px;
+  }
+  /* The line where a counterfoil is torn off */
+  .perforation {
+    background-image: radial-gradient(circle, hsl(var(--border)) 2px, transparent 2.5px);
+    background-size: 12px 6px;
+    background-repeat: repeat-x;
+    background-position: center;
+  }
+}
+
+@keyframes caret-blink {
+  0%, 45% { opacity: 1; }
+  50%, 95% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@keyframes stamp-in {
+  0% { opacity: 0; transform: rotate(var(--stamp-tilt, -8deg)) scale(1.6); }
+  60% { opacity: 1; transform: rotate(var(--stamp-tilt, -8deg)) scale(0.94); }
+  100% { opacity: 1; transform: rotate(var(--stamp-tilt, -8deg)) scale(1); }
+}
+@keyframes write-in {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
 }
 
 @media (prefers-reduced-motion: reduce) {

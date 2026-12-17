@@ -1,52 +1,145 @@
-import Link from "next/link";
-import { Check } from "lucide-react";
-import { PRICING_PLANS } from "@/constants/pricing";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Section } from "@/components/landing/section";
-import { cn } from "@/lib/utils";
+import { Mail, Receipt } from "lucide-react";
+import { FREE_PLAN, PRO_PLAN } from "@/constants/pricing";
+import { CONTACT_EMAIL } from "@/constants/links";
+import { amountInWords } from "@/lib/amount-in-words";
+import { formatCurrency } from "@/lib/utils";
+import { Section, SectionHeading } from "@/components/landing/section";
+import { Stamp } from "@/components/landing/stamp";
+import { StartButton } from "@/components/landing/start-button";
+
+const zero = formatCurrency(0);
 
 export function Pricing() {
   return (
-    <Section
-      id="pricing"
-      title="Simple Pricing"
-      subtitle="Start for free and upgrade as you grow."
-      tinted
-    >
-      <div className="grid gap-5 md:grid-cols-3">
-        {PRICING_PLANS.map((plan) => (
-          <Card
-            key={plan.name}
-            className={cn("flex flex-col gap-5 p-6", plan.active && "border-primary ring-1 ring-primary")}
-          >
-            <div>
-              <h3 className="font-semibold capitalize">{plan.name.toLowerCase()}</h3>
-              <p className="mt-2">
-                <span className="text-[34px] font-bold leading-tight tracking-tight">{plan.price}</span>{" "}
-                <span className="text-muted-foreground">{plan.period}</span>
-              </p>
-              <p className="mt-1 text-sm text-muted-foreground">{plan.description}</p>
+    <Section id="pricing">
+      <SectionHeading
+        label="Amount chargeable"
+        title="Pricing, itemised."
+        intro="The free plan, written up the only way we know how. Read it down to the bottom line."
+      />
+
+      <div className="mt-14 grid items-start gap-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-10">
+        {/* The free plan, as a tax invoice */}
+        <article aria-label="Free plan" className="paper-shadow relative rounded-2xl bg-paper p-6 text-[14px] text-slate-600 sm:p-9">
+          <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
+            <div className="flex items-center gap-3">
+              <span className="grid h-10 w-10 place-items-center rounded-lg bg-blue-600 text-white">
+                <Receipt className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="font-semibold text-slate-900">Smart Invoice AI</p>
+                <p className="text-[13px]">Free plan</p>
+              </div>
             </div>
-            <ul className="space-y-2.5 text-sm">
-              {plan.features.map((feature) => (
-                <li key={feature} className="flex gap-2.5">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-link" />
+            <div className="text-right">
+              <h3 className="text-[22px] font-semibold leading-tight text-blue-700">Tax Invoice</h3>
+              <p className="font-ledger text-[13px] text-slate-900">{FREE_PLAN.invoiceNumber}</p>
+            </div>
+          </header>
+
+          <div className="grid grid-cols-2 gap-4 py-5">
+            <div>
+              <p className="text-[13px] text-slate-500">Bill to</p>
+              <p className="font-semibold text-slate-900">You</p>
+              <p>Any business in India</p>
+            </div>
+            <div className="text-right">
+              <p className="text-[13px] text-slate-500">Plan</p>
+              <p className="font-semibold text-slate-900">Free, every month</p>
+              <p>{FREE_PLAN.limit}</p>
+            </div>
+          </div>
+
+          <table className="w-full border-collapse text-left">
+            <thead>
+              <tr className="border-b-[1.5px] border-blue-600 text-[13px] text-slate-900">
+                <th className="w-8 py-2 font-semibold">#</th>
+                <th className="py-2 font-semibold">Particulars</th>
+                <th className="py-2 text-right font-semibold max-sm:hidden">Qty</th>
+                <th className="py-2 text-right font-semibold">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {FREE_PLAN.lines.map((line, i) => (
+                <tr key={line.name} className="border-b border-slate-200 align-top">
+                  <td className="py-3 font-ledger text-[12px] text-slate-400">{i + 1}</td>
+                  <td className="py-3 pr-3">
+                    <span className="font-medium text-slate-900">{line.name}</span>
+                    <span className="block text-[13px]">{line.detail}</span>
+                  </td>
+                  <td className="whitespace-nowrap py-3 text-right text-[13px] max-sm:hidden">{line.qty}</td>
+                  <td className="py-3 text-right font-ledger text-[13px] tabular-nums text-slate-900">{zero}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <div className="mt-5 grid gap-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="flex items-center justify-center sm:justify-start sm:pl-4">
+              <Stamp tone="paid" onPaper tilt={-10} className="text-base">
+                Nothing due
+              </Stamp>
+            </div>
+            <dl className="space-y-1.5 font-ledger text-[13px] tabular-nums">
+              {["Subtotal", "CGST 9%", "SGST 9%"].map((label) => (
+                <div key={label} className="flex justify-between">
+                  <dt>{label}</dt>
+                  <dd className="text-slate-900">{zero}</dd>
+                </div>
+              ))}
+              <div className="!mt-3 flex items-baseline justify-between border-t-[1.5px] border-blue-600 pt-3 font-sans">
+                <dt className="font-semibold text-slate-900">Grand total</dt>
+                <dd className="text-[26px] font-semibold text-blue-700">{zero}</dd>
+              </div>
+              <p className="text-right font-sans text-[13px] text-slate-500">{amountInWords(0)}</p>
+            </dl>
+          </div>
+
+          <StartButton label="Start free, no card needed" className="mt-8 w-full" />
+        </article>
+
+        <div className="space-y-6 lg:sticky lg:top-28">
+          {/* Pro is not out yet: a proforma, with the draft watermark */}
+          <article aria-label="Pro plan, coming soon" className="relative overflow-hidden rounded-2xl border-2 border-dashed bg-card p-7">
+            <p
+              aria-hidden="true"
+              className="pointer-events-none absolute right-3 top-12 rotate-[-18deg] select-none font-display text-[80px] font-extrabold tracking-[-0.04em] text-foreground/[0.05]"
+            >
+              DRAFT
+            </p>
+            <p className="font-ledger text-xs uppercase tracking-[0.14em] text-muted-foreground">Proforma · Pro</p>
+            <p className="mt-4 font-display text-[44px] font-bold leading-none tracking-[-0.03em]">
+              {PRO_PLAN.price}
+              <span className="ml-1.5 font-sans text-base font-normal tracking-normal text-muted-foreground">
+                {PRO_PLAN.period}
+              </span>
+            </p>
+            <p className="mt-3 inline-flex rounded-full bg-neu-bg px-2.5 py-1 text-xs font-medium text-neu">Coming soon</p>
+            <ul className="mt-6 space-y-2.5 text-[15px]">
+              <li className="text-muted-foreground">Everything in Free, and:</li>
+              {PRO_PLAN.features.map((feature) => (
+                <li key={feature} className="flex items-center gap-3">
+                  <span aria-hidden="true" className="h-px w-4 bg-foreground/40" />
                   {feature}
                 </li>
               ))}
             </ul>
-            {plan.active ? (
-              <Button className="mt-auto w-full" asChild>
-                <Link href="/register">{plan.buttonText}</Link>
-              </Button>
-            ) : (
-              <Button className="mt-auto w-full" variant="outline" disabled>
-                {plan.buttonText}
-              </Button>
-            )}
-          </Card>
-        ))}
+          </article>
+
+          <article className="rounded-2xl border bg-card p-7">
+            <h3 className="font-display text-[21px] font-bold tracking-[-0.02em]">Teams, roles or an API?</h3>
+            <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
+              Tell us what your business needs and we’ll talk about a plan for it.
+            </p>
+            <a
+              href={`mailto:${CONTACT_EMAIL}?subject=Smart%20Invoice%20AI%20for%20teams`}
+              className="mt-5 inline-flex h-11 items-center gap-2 rounded-xl border px-4 text-[15px] font-medium transition-colors hover:bg-muted"
+            >
+              <Mail className="h-4 w-4" />
+              Write to us
+            </a>
+          </article>
+        </div>
       </div>
     </Section>
   );

@@ -19,7 +19,15 @@ const config = {
       },
     },
     extend: {
+      /* Landing and About pages only: the variables are set there (components/landing/fonts.ts) */
+      fontFamily: {
+        display: ["var(--font-display)", "ui-sans-serif", "system-ui", "sans-serif"],
+        ledger: ["var(--font-ledger)", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
+        sign: ["var(--font-sign)", "cursive"],
+      },
       colors: {
+        /* Invoice paper: white, and a softened white in dark mode so it doesn't glow */
+        paper: "hsl(var(--paper))",
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",

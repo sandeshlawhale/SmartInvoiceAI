@@ -1,50 +1,21 @@
-export const PRICING_PLANS = [
-    {
-        name: "FREE PLAN",
-        price: "₹0",
-        period: "/ month",
-        description: "Perfect for individuals and small businesses.",
-        features: [
-            "AI invoice generator",
-            "Invoice templates",
-            "Download as PDF",
-            "Save customer details",
-            "Product library (basic)",
-            "30 invoices per month",
-            "Email support",
-        ],
-        active: true,
-        buttonText: "Get Started Free",
-    },
-    {
-        name: "PRO",
-        price: "₹299",
-        period: "/ month",
-        description: "Coming Soon",
-        features: [
-            "Unlimited invoices",
-            "Multi-business profiles",
-            "Custom branding (logo + colors)",
-            "Advanced templates",
-            "Export to Excel",
-            "Priority support",
-        ],
-        active: false,
-        buttonText: "Coming Soon",
-    },
-    {
-        name: "ENTERPRISE",
-        price: "Custom",
-        period: "",
-        description: "Coming Soon",
-        features: [
-            "Team access",
-            "Role-based permissions",
-            "API access",
-            "Automated invoice workflows",
-            "Dedicated account manager",
-        ],
-        active: false,
-        buttonText: "Contact Sales",
-    },
-];
+// The free plan is shown as a tax invoice: each line is something included in it
+export const FREE_PLAN = {
+    invoiceNumber: "FREE/26-27/001",
+    limit: "30 invoices a month",
+    lines: [
+        { name: "Tax invoices", detail: "GST-ready, numbered by financial year", qty: "30 / month" },
+        { name: "AI Auto Fill", detail: "An invoice from one plain sentence", qty: "Included" },
+        { name: "GST worked out", detail: "CGST, SGST or IGST, HSN codes, amount in words", qty: "Included" },
+        { name: "Your design", detail: "Classic, Modern or Minimal, with logo and signature", qty: "Included" },
+        { name: "Getting paid", detail: "UPI QR, payment schedules and payments received", qty: "Included" },
+        { name: "Sending", detail: "PDF, print, and email from your own template", qty: "Included" },
+        { name: "Records", detail: "Customers, products and several seller profiles", qty: "Included" },
+        { name: "Dashboard", detail: "Sales, money received and a GST summary", qty: "Included" },
+    ],
+};
+
+export const PRO_PLAN = {
+    price: "₹299",
+    period: "/ month",
+    features: ["Unlimited invoices", "Advanced templates", "Export to Excel", "Priority support"],
+};

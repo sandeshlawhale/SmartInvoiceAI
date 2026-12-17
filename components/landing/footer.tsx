@@ -1,102 +1,78 @@
 import Link from "next/link";
-import { FOOTER_LINKS, SOCIAL_LINKS } from "@/constants/links";
-import { Mail, MapPin } from "lucide-react";
+import { Scissors } from "lucide-react";
+import { Brand } from "@/components/brand";
+import { container } from "@/components/landing/section";
+import { CONTACT_EMAIL, FOOTER_LINKS, SOCIAL_LINKS } from "@/constants/links";
+import { cn } from "@/lib/utils";
 
-const iconMap: { [key: string]: React.ElementType } = {
-  Mail,
-  MapPin,
-};
+function LinkColumn({ title, links }: { title: string; links: { name: string; href: string }[] }) {
+  return (
+    <div>
+      <h3 className="font-ledger text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">{title}</h3>
+      <ul className="mt-4 space-y-1">
+        {links.map((link) => (
+          <li key={link.name}>
+            <Link href={link.href} className="inline-block py-1.5 text-[15px] transition-colors hover:text-link">
+              {link.name}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
-const LinkColumn = ({ title, links }: { title: string; links: { name: string; href: string }[] }) => (
-  <div>
-    <h3 className="mb-3 text-sm font-semibold text-white">{title}</h3>
-    <ul>
-      {links.map((link) => (
-        <li key={link.name}>
-          <Link href={link.href} className="inline-block py-1.5 hover:text-white">
-            {link.name}
-          </Link>
-        </li>
-      ))}
-    </ul>
-  </div>
-);
-
+/** The page ends like a receipt book: a counterfoil below a perforated line. */
 export function Footer() {
   return (
-    <footer className="overflow-hidden bg-[#0b1220] pt-14 text-sm text-slate-300">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="grid grid-cols-2 gap-10 lg:grid-cols-[2fr_1fr_1fr_1.6fr]">
-          <div className="max-sm:col-span-2">
-            <h2 className="mb-2.5 text-[22px] font-semibold leading-tight text-white">
-              Smart Invoicing for
-              <br />
-              Modern Businesses
-            </h2>
-            <p className="max-w-[38ch]">
-              Streamline your billing process with AI-powered automation. Create, track, and manage
-              invoices effortlessly.
-            </p>
-            <div className="mt-4 flex gap-2">
-              {SOCIAL_LINKS.map(({ name, href, icon: Icon }) => (
-                <Link
-                  key={name}
-                  href={href}
-                  aria-label={name}
-                  className="grid h-9 w-9 place-items-center rounded-lg border border-slate-700 hover:bg-slate-800 hover:text-white max-lg:h-11 max-lg:w-11"
-                >
-                  <Icon className="h-4 w-4" />
-                </Link>
-              ))}
-            </div>
-          </div>
-          <LinkColumn title="Product" links={FOOTER_LINKS.product} />
-          <LinkColumn title="Company" links={FOOTER_LINKS.company} />
-          <div className="max-sm:col-span-2">
-            <h3 className="mb-3 text-sm font-semibold text-white">Contact</h3>
-            <ul>
-              {FOOTER_LINKS.contact.map((item) => {
-                const Icon = iconMap[item.icon];
-                const content = (
-                  <>
-                    <Icon className="h-4 w-4 shrink-0" />
-                    {item.name}
-                  </>
-                );
-                return (
-                  <li key={item.name}>
-                    {item.href ? (
-                      <a href={item.href} className="flex items-center gap-2 py-1.5 hover:text-white">
-                        {content}
-                      </a>
-                    ) : (
-                      <span className="flex items-center gap-2 py-1.5">{content}</span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        </div>
-
-        <div className="mt-12 flex flex-wrap justify-between gap-3 border-t border-slate-800 py-5 text-[13px] text-slate-400">
-          <p>&copy; {new Date().getFullYear()} SmartInvoiceAi. All rights reserved.</p>
-          <div className="flex gap-5">
-            {FOOTER_LINKS.legal.map((link) => (
-              <Link key={link.name} href={link.href} className="hover:text-white">
-                {link.name}
-              </Link>
-            ))}
-          </div>
+    <footer className="bg-canvas dark:bg-card">
+      <div aria-hidden="true" className="relative h-6">
+        <div className="perforation absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2" />
+        <div className={cn(container, "relative flex h-full items-center")}>
+          <Scissors className="h-4 w-4 -rotate-90 bg-canvas text-muted-foreground dark:bg-card" />
         </div>
       </div>
 
-      <p
-        aria-hidden="true"
-        className="select-none whitespace-nowrap text-center text-[13.2vw] font-bold leading-[0.74] tracking-[-0.045em] text-slate-800"
-      >
-        SMARTINVOICE
-      </p>
+      <div className={cn(container, "grid grid-cols-2 gap-10 pb-10 pt-14 lg:grid-cols-[1.6fr_1fr_1fr_1.3fr]")}>
+        <div className="col-span-2 lg:col-span-1">
+          <Brand />
+          <p className="mt-4 max-w-[34ch] text-[15px] leading-relaxed text-muted-foreground">
+            GST invoices from one plain sentence. Made for shops, studios and freelancers across India.
+          </p>
+        </div>
+        <LinkColumn title="Product" links={FOOTER_LINKS.product} />
+        <LinkColumn title="Company" links={FOOTER_LINKS.company} />
+        <div className="col-span-2 lg:col-span-1">
+          <h3 className="font-ledger text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">Contact</h3>
+          <a href={`mailto:${CONTACT_EMAIL}`} className="mt-4 inline-block py-1.5 text-[15px] transition-colors hover:text-link">
+            {CONTACT_EMAIL}
+          </a>
+          <ul className="mt-3 flex gap-2">
+            {SOCIAL_LINKS.map(({ name, href, icon: Icon }) => (
+              <li key={name}>
+                <a
+                  href={href}
+                  aria-label={name}
+                  title={name}
+                  {...(href.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                  className="grid h-10 w-10 place-items-center rounded-lg border bg-background text-muted-foreground transition-colors hover:text-foreground max-lg:h-11 max-lg:w-11"
+                >
+                  <Icon className="h-4 w-4" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      <div className={container}>
+        <div className="flex flex-wrap justify-between gap-x-8 gap-y-2 border-t py-6 text-[13px] text-muted-foreground">
+          <p>
+            &copy; {new Date().getFullYear()} Smart Invoice AI · Made in Nagpur, India
+          </p>
+          <p className="font-ledger text-xs">E.&nbsp;&amp;&nbsp;O.E. · This page is computer-generated and needs no signature.</p>
+        </div>
+      </div>
     </footer>
   );
 }
