@@ -24,6 +24,7 @@ import {
   UsersRound,
   Layers,
   Gauge,
+  CreditCard,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Brand } from "@/components/brand";
@@ -181,6 +182,12 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             <DropdownMenuItem onClick={() => open("usage")}>
               <Gauge className="mr-2 h-4 w-4" />
               Usage
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="/billing" onClick={onNavigate}>
+                <CreditCard className="mr-2 h-4 w-4" />
+                Plan &amp; billing
+              </Link>
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => open("account")}>
               <Settings className="mr-2 h-4 w-4" />

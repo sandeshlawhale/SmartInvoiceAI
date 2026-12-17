@@ -29,6 +29,14 @@ export const FAQS = [
     },
     {
         question: "Is the free plan really free?",
-        answer: "Yes. It includes 30 invoices a month and every feature on this page, with no card needed. A Pro plan for higher volumes is on the way.",
+        answer: "Yes. It includes 30 invoices a month and every feature on this page, with no card needed.",
+    },
+    {
+        question: "How does Pro work?",
+        answer: "You pay once and Pro is on for 31 days from that moment, with higher limits counted over those 31 days. It is not a subscription: nothing renews and you are never charged again on your own. When the 31 days end you go back to Free and keep all your data. You can buy Pro again whenever you like after that.",
+    },
+    {
+        question: "Can I get a refund?",
+        answer: "Payments for Pro are not refunded once it is on, so please try everything on the Free plan first. If we make a mistake, like charging you twice or Pro not turning on, we refund it in full. The refund policy page has the details.",
     },
 ];

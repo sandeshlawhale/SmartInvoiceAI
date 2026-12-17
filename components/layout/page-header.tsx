@@ -25,6 +25,7 @@ const PAGES: Record<string, { title: string; intro: string }> = {
     title: "Email Template",
     intro: "Configure the default subject, message, and review links for your invoice emails.",
   },
+  "/billing": { title: "Plan & billing", intro: "Your plan, buying Pro, and what you've paid" },
   "/admin": { title: "Admin Overview", intro: "Accounts and usage across the whole app" },
   "/admin/users": { title: "Users", intro: "Everyone who has an account, and how much they use it" },
   "/admin/plans": { title: "Plans", intro: "The plans accounts can be on, with their prices and limits" },

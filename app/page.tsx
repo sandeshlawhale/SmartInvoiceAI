@@ -8,6 +8,9 @@ import { Pricing } from "@/components/landing/pricing";
 import { FAQ } from "@/components/landing/faq";
 import { Closing } from "@/components/landing/closing";
 
+// The pricing section reads the plans; they are fetched again at most every 5 minutes
+export const revalidate = 300;
+
 export const metadata: Metadata = {
   title: "Smart Invoice AI: GST invoices from one sentence",
   description:

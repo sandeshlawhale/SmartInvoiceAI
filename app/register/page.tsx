@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AuthLayout } from "@/components/auth-layout";
 import { GoogleSignInButton } from "@/components/google-sign-in-button";
+import { withReturnTo } from "@/lib/return-to";
 import { useToast } from "@/hooks/use-toast";
 
 const registerSchema = z.object({
@@ -27,6 +28,10 @@ type RegisterFormData = z.infer<typeof registerSchema>;
 
 export default function RegisterPage() {
   const [isLoading, setIsLoading] = useState(false);
+  const [loginHref, setLoginHref] = useState("/login");
+
+  // Read after loading: the address is only known in the browser
+  useEffect(() => setLoginHref(withReturnTo("/login")), []);
   const router = useRouter();
   const { toast } = useToast();
 
@@ -66,7 +71,7 @@ export default function RegisterPage() {
           title: "Success",
           description: "Account created successfully. Please login.",
         });
-        router.push("/login");
+        router.push(withReturnTo("/login"));
       }
     } catch {
       toast({
@@ -140,7 +145,7 @@ export default function RegisterPage() {
       <GoogleSignInButton />
       <div className="mt-4 text-center text-sm">
         <span className="text-muted-foreground">Already have an account? </span>
-        <Link href="/login" className="font-medium text-link hover:underline">
+        <Link href={loginHref} className="font-medium text-link hover:underline">
           Login
         </Link>
       </div>

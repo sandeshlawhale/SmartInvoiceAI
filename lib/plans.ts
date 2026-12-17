@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { z } from "zod";
 import Plan, { type IPlan } from "@/models/Plan";
 import User from "@/models/User";
+import Payment from "@/models/Payment";
 
 /** The plans a new install starts with. Admins can change them afterwards. */
 const STARTER_PLANS = [
@@ -47,11 +48,43 @@ export async function defaultPlan() {
   return plan;
 }
 
-/** The plan an account is on: the one given to it, or else the default plan. */
+/** The pass the account has paid for and is inside of now, if any. */
+export function activePass(userId: string | mongoose.Types.ObjectId, now = new Date()) {
+  return Payment.findOne({
+    userId,
+    status: "paid",
+    startsAt: { $lte: now },
+    endsAt: { $gt: now },
+  }).sort({ startsAt: 1 });
+}
+
+export type PlanSource = "pass" | "assigned" | "default";
+
+/**
+ * The plan an account is on, and why: a pass it paid for while that lasts,
+ * else the plan an admin gave it, else the default plan.
+ */
+export async function accountPlan(userId: string | mongoose.Types.ObjectId) {
+  const [pass, user] = await Promise.all([
+    activePass(userId),
+    User.findById(userId).select("planId").lean(),
+  ]);
+  if (pass) {
+    const plan = await Plan.findById(pass.planId);
+    if (plan) return { plan, source: "pass" as PlanSource, pass };
+  }
+  const assigned = user?.planId ? await Plan.findById(user.planId) : null;
+  if (assigned && !assigned.isDefault) return { plan: assigned, source: "assigned" as PlanSource, pass: null };
+  return { plan: assigned ?? (await defaultPlan()), source: "default" as PlanSource, pass: null };
+}
+
 export async function planForUser(userId: string | mongoose.Types.ObjectId) {
-  const user = await User.findById(userId).select("planId").lean();
-  const plan = user?.planId ? await Plan.findById(user.planId) : null;
-  return plan ?? defaultPlan();
+  return (await accountPlan(userId)).plan;
+}
+
+/** How long one purchase of a plan lasts. Fixed lengths, so nobody has to count months. */
+export function passDays(plan: Pick<IPlan, "interval">) {
+  return plan.interval === "year" ? 365 : 31;
 }
 
 /** Accounts on each plan, by plan id. Accounts without a plan count for the default one. */

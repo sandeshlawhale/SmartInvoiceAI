@@ -2,7 +2,8 @@ import mongoose from "mongoose";
 import { NextResponse } from "next/server";
 import User from "@/models/User";
 import { isAdmin } from "@/lib/admin-emails";
-import { planForUser } from "@/lib/plans";
+import { activePass, planForUser } from "@/lib/plans";
+import Payment from "@/models/Payment";
 import Invoice from "@/models/Invoice";
 import Usage, { type IUsage } from "@/models/Usage";
 import { indiaMonthKey, indiaMonthStart } from "@/lib/india-time";
@@ -17,16 +18,56 @@ export const METRICS = [
   { key: "aiFills", limit: "aiFillsPerMonth", label: "AI Auto Fill", noun: "AI Auto Fills" },
 ] as const;
 
-/**
- * This month's counters for an account. The first time a month is read they
- * start from the invoices already saved in it, so counting can begin mid-month.
- */
-export async function monthUsage(userId: string): Promise<{ usage: IUsage }> {
-  const period = indiaMonthKey();
-  const existing = await Usage.findOne({ userId, period });
-  if (existing) return { usage: existing };
+export interface UsageWindow {
+  /** Stored as the usage period: "2026-12", "2026-12+<pass id>" or "pass:<pass id>" */
+  key: string;
+  start: Date;
+  /** When the limits are next fresh */
+  end: Date;
+  /** A paid pass counts from its purchase to its end; other plans by calendar month */
+  kind: "pass" | "month";
+}
 
-  const since = indiaMonthStart(0);
+/**
+ * The stretch of time an account's limits are counted over. A pass counts
+ * from the moment it was bought until it ends. Otherwise it is the calendar
+ * month, but starting when a pass ended if that happened this month, so what
+ * was used on the pass does not count against the plan that follows it.
+ */
+export async function usageWindow(userId: string, now = new Date()): Promise<UsageWindow> {
+  const pass = await activePass(userId, now);
+  if (pass?.startsAt && pass.endsAt) {
+    return { key: `pass:${pass._id}`, start: pass.startsAt, end: pass.endsAt, kind: "pass" };
+  }
+
+  const monthStart = indiaMonthStart(0, now);
+  const monthEnd = indiaMonthStart(-1, now);
+  const ended = await Payment.findOne({
+    userId,
+    status: { $in: ["paid", "refunded"] },
+    endsAt: { $gt: monthStart, $lte: now },
+  })
+    .sort({ endsAt: -1 })
+    .select("endsAt")
+    .lean();
+  if (ended?.endsAt) {
+    return { key: `${indiaMonthKey(now)}+${ended._id}`, start: ended.endsAt, end: monthEnd, kind: "month" };
+  }
+  return { key: indiaMonthKey(now), start: monthStart, end: monthEnd, kind: "month" };
+}
+
+/**
+ * The counters for the account's current window. The first time a window is
+ * read they start from the invoices already saved in it, so counting can
+ * begin part of the way through.
+ */
+export async function currentUsage(userId: string): Promise<{ usage: IUsage; window: UsageWindow }> {
+  const window = await usageWindow(userId);
+  const period = window.key;
+  const existing = await Usage.findOne({ userId, period });
+  if (existing) return { usage: existing, window };
+
+  const since = window.start;
   const owner = new mongoose.Types.ObjectId(userId);
   const [invoicesCreated, emailsSent] = await Promise.all([
     Invoice.countDocuments({ userId: owner, createdAt: { $gte: since } }),
@@ -34,11 +75,11 @@ export async function monthUsage(userId: string): Promise<{ usage: IUsage }> {
   ]);
   try {
     const usage = await Usage.create({ userId, period, invoicesCreated, emailsSent, aiFills: 0 });
-    return { usage };
+    return { usage, window };
   } catch (error) {
     // Another request made it at the same moment
     if (!isDuplicateKeyError(error)) throw error;
-    return { usage: (await Usage.findOne({ userId, period }))! };
+    return { usage: (await Usage.findOne({ userId, period }))!, window };
   }
 }
 
@@ -53,6 +94,8 @@ export interface LimitReached {
   limit: number;
   planName: string;
   resetsAt: Date;
+  /** "pass" when the limit runs until a paid plan ends, "month" for a calendar month */
+  period: UsageWindow["kind"];
 }
 
 export type Reservation =
@@ -66,8 +109,8 @@ export type Reservation =
  * does not use up the month. Admins have no limits but are still counted.
  */
 export async function reserveUsage(userId: string, metric: UsageMetric): Promise<Reservation> {
-  const [{ usage }, user, plan] = await Promise.all([
-    monthUsage(userId),
+  const [{ usage, window }, user, plan] = await Promise.all([
+    currentUsage(userId),
     User.findById(userId).select("email emailVerified").lean(),
     planForUser(userId),
   ]);
@@ -83,7 +126,7 @@ export async function reserveUsage(userId: string, metric: UsageMetric): Promise
   );
 
   if (!counted) {
-    const resetsAt = indiaMonthStart(-1);
+    const resetsAt = window.end;
     const noun = meter.noun;
     return {
       ok: false,
@@ -92,7 +135,9 @@ export async function reserveUsage(userId: string, metric: UsageMetric): Promise
           error:
             limit === 0
               ? `Your ${plan.name} plan doesn't include ${noun}.`
-              : `You've used all ${limit} ${noun} in your ${plan.name} plan this month.`,
+              : window.kind === "pass"
+                ? `You've used all ${limit} ${noun} in your ${plan.name} plan.`
+                : `You've used all ${limit} ${noun} in your ${plan.name} plan this month.`,
           code: "LIMIT_REACHED",
           metric,
           label: meter.label,
@@ -101,6 +146,7 @@ export async function reserveUsage(userId: string, metric: UsageMetric): Promise
           limit: limit!,
           planName: plan.name,
           resetsAt,
+          period: window.kind,
         },
         // 402 Payment Required: an upgrade would let it through
         { status: 402 }

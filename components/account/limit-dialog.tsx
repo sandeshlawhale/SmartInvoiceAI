@@ -15,7 +15,10 @@ import { useAccountStore } from "@/store/useAccountStore";
 
 /** Shown when a plan limit stops something, with the way to get more. */
 export function LimitDialog() {
-  const { limitReached: limit, closeLimit, openSettings } = useAccountStore();
+  const { limitReached: limit, closeLimit, openSettings, account } = useAccountStore();
+  const pass = limit?.period === "pass";
+  // Until the account has loaded, assume Pro can be bought; the billing page says if not
+  const canBuy = account ? account.billing.canBuy : !pass;
   const noun = limit?.noun ?? "";
   const resets =
     limit &&
@@ -35,20 +38,33 @@ export function LimitDialog() {
                 <Gauge className="h-5 w-5" />
               </span>
               <DialogTitle>
-                {limit.limit === 0 ? `Your plan doesn't include ${noun}` : `You've used all your ${noun} this month`}
+                {limit.limit === 0
+                  ? `Your plan doesn't include ${noun}`
+                  : pass
+                    ? `You've used all your ${noun}`
+                    : `You've used all your ${noun} this month`}
               </DialogTitle>
               <DialogDescription>
                 {limit.limit === 0
                   ? `Your ${limit.planName} plan doesn't include ${noun}.`
-                  : `Your ${limit.planName} plan includes ${limit.limit} ${noun} a month. More become available on ${resets}.`}
+                  : pass
+                    ? `Your ${limit.planName} plan includes ${limit.limit} ${noun} until it ends on ${resets}.`
+                    : `Your ${limit.planName} plan includes ${limit.limit} ${noun} a month. More become available on ${resets}.`}
               </DialogDescription>
             </DialogHeader>
             <p className="text-sm text-muted-foreground">
-              Need more now? Write to{" "}
-              <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-link hover:underline">
-                {CONTACT_EMAIL}
-              </a>{" "}
-              to upgrade, or for a custom plan. Nothing you entered has been lost.
+              {canBuy ? (
+                <>Need more now? Pro lifts the limits for 31 days, with one payment that never renews. </>
+              ) : (
+                <>
+                  Need more now? Write to{" "}
+                  <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-link hover:underline">
+                    {CONTACT_EMAIL}
+                  </a>{" "}
+                  for a bigger or custom plan.{" "}
+                </>
+              )}
+              Nothing you entered has been lost.
             </p>
             <DialogFooter>
               <Button
@@ -60,7 +76,16 @@ export function LimitDialog() {
               >
                 See usage
               </Button>
-              <Button onClick={closeLimit}>OK</Button>
+              {canBuy ? (
+                // A new tab, so the work on this page stays as it is
+                <Button asChild onClick={closeLimit}>
+                  <a href="/billing" target="_blank" rel="noopener">
+                    See plans
+                  </a>
+                </Button>
+              ) : (
+                <Button onClick={closeLimit}>OK</Button>
+              )}
             </DialogFooter>
           </>
         )}

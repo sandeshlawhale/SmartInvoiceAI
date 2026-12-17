@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import { requireAdmin } from "@/lib/admin";
 import { defaultPlan, inputError, planInput, usersPerPlan } from "@/lib/plans";
+import Payment from "@/models/Payment";
 import Plan from "@/models/Plan";
 import User from "@/models/User";
 
@@ -84,6 +85,13 @@ export async function DELETE(_request: NextRequest, { params }: Context) {
     if (users > 0) {
       return conflict(
         `${users} ${users === 1 ? "account is" : "accounts are"} on this plan. Move them to another plan, or archive it instead.`
+      );
+    }
+
+    const paying = await Payment.countDocuments({ planId: plan._id, status: "paid", endsAt: { $gt: new Date() } });
+    if (paying > 0) {
+      return conflict(
+        `${paying} ${paying === 1 ? "account has" : "accounts have"} paid for this plan and it is still on. Archive it instead.`
       );
     }
 

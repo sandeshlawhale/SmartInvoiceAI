@@ -2,12 +2,13 @@ import mongoose, { Schema, Document, Model } from "mongoose";
 import { defineModel } from "@/lib/define-model";
 
 /**
- * What one account used in one Indian calendar month. Counted as things
+ * What one account used in one stretch of time: an Indian calendar month, or
+ * a paid pass from purchase to end (see usageWindow). Counted as things
  * happen, so deleting an invoice does not give its use back.
  */
 export interface IUsage extends Document {
   userId: mongoose.Types.ObjectId;
-  /** "2026-12" */
+  /** "2026-12", "2026-12+<pass id>" after a pass ended that month, or "pass:<pass id>" */
   period: string;
   invoicesCreated: number;
   emailsSent: number;

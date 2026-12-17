@@ -17,7 +17,14 @@ export interface Account {
   createdAt: string;
   isAdmin: boolean;
   plan: { name: string; price: number; interval: "month" | "year"; isPublic: boolean };
-  usage: { periodStart: string; resetsAt: string; metrics: UsageMeter[] };
+  billing: {
+    source: "pass" | "assigned" | "default" | "admin";
+    /** The paid plan running now */
+    pass: { startsAt: string; endsAt: string } | null;
+    canBuy: boolean;
+  };
+  /** kind "pass": counted from the purchase to the end of a paid plan; "month": a calendar month */
+  usage: { kind: "pass" | "month"; periodStart: string; resetsAt: string; metrics: UsageMeter[] };
 }
 
 /** What the server says when a plan limit stops an action */
@@ -31,6 +38,7 @@ export interface LimitReached {
   limit: number;
   planName: string;
   resetsAt: string;
+  period: "pass" | "month";
 }
 
 export type SettingsSection = "usage" | "account" | "appearance";

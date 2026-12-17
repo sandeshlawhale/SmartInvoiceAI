@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { AuthLayout } from "@/components/auth-layout";
 import { GoogleSignInButton } from "@/components/google-sign-in-button";
 import { useToast } from "@/hooks/use-toast";
+import { returnTo, withReturnTo } from "@/lib/return-to";
 
 const loginSchema = z.object({
   email: z.string().email("Invalid email address"),
@@ -24,6 +25,7 @@ type LoginFormData = z.infer<typeof loginSchema>;
 export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [registerHref, setRegisterHref] = useState("/register");
   const router = useRouter();
   const { toast } = useToast();
 
@@ -38,6 +40,7 @@ export default function LoginPage() {
   // Auth.js sends failed Google sign-ins back here with ?error=
   useEffect(() => {
     setAuthError(new URLSearchParams(window.location.search).get("error"));
+    setRegisterHref(withReturnTo("/register"));
   }, []);
 
   const needsLinking = authError === "OAuthAccountNotLinked";
@@ -59,9 +62,9 @@ export default function LoginPage() {
         });
       } else if (needsLinking) {
         // The password proved ownership, so Google can now be connected
-        await signIn("google", { callbackUrl: "/dashboard" });
+        await signIn("google", { callbackUrl: returnTo() });
       } else {
-        router.push("/dashboard");
+        router.push(returnTo());
         router.refresh();
       }
     } catch {
@@ -119,7 +122,7 @@ export default function LoginPage() {
       <GoogleSignInButton />
       <div className="mt-4 text-center text-sm">
         <span className="text-muted-foreground">Don&apos;t have an account? </span>
-        <Link href="/register" className="font-medium text-link hover:underline">
+        <Link href={registerHref} className="font-medium text-link hover:underline">
           Register
         </Link>
       </div>

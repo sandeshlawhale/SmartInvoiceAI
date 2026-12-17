@@ -3,6 +3,7 @@ import { Scissors } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { container } from "@/components/landing/section";
 import { CONTACT_EMAIL, FOOTER_LINKS, SOCIAL_LINKS } from "@/constants/links";
+import { LEGAL_LINKS } from "@/constants/legal";
 import { cn } from "@/lib/utils";
 
 function LinkColumn({ title, links }: { title: string; links: { name: string; href: string }[] }) {
@@ -70,6 +71,13 @@ export function Footer() {
           <p>
             &copy; {new Date().getFullYear()} Smart Invoice AI · Made in Nagpur, India
           </p>
+          <nav aria-label="Policies" className="flex flex-wrap gap-x-5 gap-y-1">
+            {LEGAL_LINKS.map((link) => (
+              <Link key={link.href} href={link.href} className="transition-colors hover:text-link">
+                {link.name}
+              </Link>
+            ))}
+          </nav>
           <p className="font-ledger text-xs">E.&nbsp;&amp;&nbsp;O.E. · This page is computer-generated and needs no signature.</p>
         </div>
       </div>
