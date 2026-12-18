@@ -42,7 +42,11 @@ Every invoice in one list, with its status: **Draft, Sent, Partially paid, Paid,
 ![Invoice Tracker](docs/screenshots/invoices.webp)
 
 ### Email invoices in one click
-Send the invoice PDF straight to the customer from the app. Emails show **your business name** as the sender, and when the customer clicks Reply it goes to **your own email**. Write your email once as a template with variables such as `{{invoiceNumber}}` and `{{businessName}}`, and preview it before sending.
+Send the invoice PDF straight to the customer from the app.
+- **Free:** emails show **your business name** as the sender ("Sharma Traders via Smart Invoice AI"), and when the customer clicks Reply it goes to **your own email**.
+- **Pro:** send from **your own email address** (Gmail, Outlook, Zoho, Hostinger, GoDaddy or any other). Enter your details once, the app sends a test email, and from then on invoices go out from you and show up in your own Sent folder. Your password is stored encrypted.
+
+Write your email once as a template with variables such as `{{invoiceNumber}}` and `{{businessName}}`, and preview it before sending.
 
 ![Email Template](docs/screenshots/email-settings.webp)
 
@@ -64,9 +68,12 @@ Add more than one business profile (each with its own GSTIN, bank details, invoi
 | | Free | Pro |
 |---|---|---|
 | Invoices a month | 30 | Unlimited |
-| Emails a month | 30 | 500 |
+| Emails a month | 20 | 300 |
+| Send from your own email | – | ✓ |
 | AI Auto Fill a month | 20 | 300 |
 | Price | ₹0 | ₹299 per month |
+
+These are the starting plans; admins can change prices and limits, and add plans, on the Admin → Plans page.
 
 Pro is bought as a one-time pass on the Billing page, paid with **Razorpay** (UPI, cards and netbanking). There's no auto-renewal. Usage is shown in the account menu, and the app tells you when a limit is reached.
 

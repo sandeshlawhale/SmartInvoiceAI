@@ -28,7 +28,8 @@ Open `.env` and fill it in. Every key in [.env.example](.env.example) has a comm
 | `GEMINI_API_KEY` | For AI | AI Auto Fill and the Invoice Reader |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional | "Continue with Google" |
 | `ADMIN_EMAILS` | Optional | Who sees the Admin pages |
-| `RESEND_API_KEY`, `RESEND_FROM` | Optional | Users' invoice emails, and password reset emails |
+| `RESEND_API_KEY`, `RESEND_FROM` | Optional | Invoice emails of Free accounts (and Pro ones without their own email), and password reset emails |
+| `EMAIL_ENCRYPTION_KEY` | For Pro emails | Locks the email passwords Pro users save to send from their own email |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Optional | Admins' invoice emails, and password resets until Resend is set up |
 | `GSTIN_API_KEY` | Optional | Fills in a business's name and address from its GSTIN |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Optional | Buying Pro passes |
@@ -59,17 +60,24 @@ This creates a demo account with a business profile, 10 customers, 10 products a
 Put your email in `ADMIN_EMAILS` (separate several with commas), then **sign in with Google** using that email. Admins must use Google, because it proves the email is theirs. Password sign-up and password reset are turned off for admin emails.
 
 ### Emails
-The app sends emails through two services:
+How each email goes out:
 
 | Who sends | Through | From |
 |---|---|---|
-| Admins' invoices | **SMTP** (your own mailbox) | Your mailbox, as "Business name via Smart Invoice AI" |
-| Every other user's invoices | **Resend** | `RESEND_FROM`, as "Business name via Smart Invoice AI" |
-| Password reset emails | **Resend**, or SMTP until Resend is set up | The same |
+| Admins' invoices | **SMTP** in `.env` (your own mailbox) | Your mailbox, as "Business name via Smart Invoice AI" |
+| Pro accounts that set up their own email | **Their own mailbox** (SMTP details they save) | Their own address |
+| Free accounts, and Pro ones without their own email | **Resend** | `RESEND_FROM`, as "Business name via Smart Invoice AI" |
+| Password reset emails | **Resend**, or SMTP until Resend is set up | The app |
 
-Invoice replies always go to the business's own email: the seller's email on the invoice, else the business profile's, else the account's.
+When an email goes out from the app's address, replies go to the business's own email: the seller's email on the invoice, else the business profile's, else the account's.
 
-No email service can send *from* a user's own address (such as their Gmail): only the owner of a domain can send mail as it. That's why emails go out from the app's address under the user's business name, with replies going to the user.
+Every invoice email counts toward the plan's monthly limit (Free 20, Pro 300), however it's sent. Admins have no limit.
+
+**Pro accounts' own email:**
+1. Set `EMAIL_ENCRYPTION_KEY` to a random string (`openssl rand -base64 32`). Keep it secret and don't change it later, or users will have to enter their passwords again.
+2. On the Admin → Plans page, the "Send from own email" switch says which plans get it. New installs start with it on for Pro only. On a database made before this feature, run `npm run db:update-email-plans` once: it sets Free to 20 emails and Pro to 300 with the switch on.
+3. Users set it up on the **Email Template** page. A test email must go through before their details are saved. Only mail ports (465, 587, 25, 2525) and public mail servers are accepted.
+4. When a Pro pass ends, the saved details are kept but not used, and emails go through Resend again until they renew.
 
 **SMTP with Gmail:**
 1. Turn on 2-Step Verification for the Google account.
@@ -83,7 +91,7 @@ Gmail sends at most about 500 emails a day.
 2. Create an API key at [resend.com/api-keys](https://resend.com/api-keys) and put it in `RESEND_API_KEY`.
 3. Set `RESEND_FROM` to an address on that domain, e.g. `invoices@yourdomain.com`.
 
-Until Resend is set up, users other than admins can't email invoices: the app asks them to download the PDF and send it themselves.
+Until Resend is set up, Free accounts (and Pro ones without their own email) can't email invoices: the app asks them to download the PDF and send it themselves. Admins and Pro accounts sending from their own email are not affected.
 
 ### GSTIN lookup
 Get a key at [gstinapi.in](https://www.gstinapi.in/register) and put it in `GSTIN_API_KEY`. Without it, typing a GSTIN fills in only the state.
@@ -105,6 +113,7 @@ The plans themselves (prices, limits) are created on first use and can be change
 | `npm start` | Runs the production build |
 | `npm run lint` | Checks the code |
 | `npm run db:seed-demo` | Creates the demo account with sample data (local database only) |
+| `npm run db:update-email-plans` | One-off update for databases made before "send from own email": Free 20 emails, Pro 300 with its own email |
 | `npm run db:update-invoice-index` | One-off database update for older installs, so each seller has its own invoice numbers |
 
 ## Project structure
