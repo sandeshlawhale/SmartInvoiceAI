@@ -40,7 +40,7 @@ const now = new Date();
 const users = db.collection("users");
 const old = await users.findOne({ email: DEMO_EMAIL });
 if (old) {
-  for (const name of ["sellers", "customers", "products", "invoices", "saveddesigns", "sellerdesigns", "invoicecustomizations", "companyprofiles", "emailsettings"]) {
+  for (const name of ["sellers", "customers", "products", "invoices", "saveddesigns", "sellerdesigns", "invoicecustomizations", "companyprofiles", "emailsettings", "senderemails", "usages"]) {
     await db.collection(name).deleteMany({ userId: old._id });
   }
   await users.deleteOne({ _id: old._id });

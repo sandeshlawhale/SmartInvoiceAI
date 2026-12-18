@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { ListSkeleton } from "@/components/layout/list-page";
+import { SenderEmailCard } from "@/components/settings/sender-email-card";
 import { fillEmailTemplate } from "@/lib/email-template";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { Eye, Lightbulb, Paperclip, Pencil, Save } from "lucide-react";
@@ -161,6 +162,9 @@ export default function EmailSettingsPage() {
 
   return (
     <DashboardLayout>
+      <div className="mb-5">
+        <SenderEmailCard />
+      </div>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
         <Card>
           <CardHeader className="flex-row flex-wrap items-start justify-between gap-3 space-y-0">
