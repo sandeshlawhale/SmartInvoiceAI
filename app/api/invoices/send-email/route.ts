@@ -5,6 +5,31 @@ import { connectDB } from "@/lib/db";
 import Invoice from "@/models/Invoice";
 import nodemailer from "nodemailer";
 import { reserveUsage } from "@/lib/usage";
+import CompanyProfile from "@/models/CompanyProfile";
+
+const APP_NAME = "Smart Invoice AI";
+const EMAIL_PATTERN = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
+
+/** Keeps user text from turning into HTML in the email */
+function escapeHtml(text: string) {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/** One line, no characters that could break an email header */
+function headerText(text: string, max = 100) {
+  return text.replace(/[\r\n<>"]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+function validEmail(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const email = value.trim();
+  return EMAIL_PATTERN.test(email) ? email : null;
+}
 
 export async function POST(request: NextRequest) {
   // Gives back the reserved use if the email does not go out
@@ -21,13 +46,22 @@ export async function POST(request: NextRequest) {
     if (!invoiceId || !emailSubject || !emailBody || !emailRecipient || !pdfBase64) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
+    if (typeof emailSubject !== "string" || typeof emailBody !== "string" || typeof pdfBase64 !== "string") {
+      return NextResponse.json({ error: "Invalid email fields" }, { status: 400 });
+    }
+    const recipient = validEmail(emailRecipient);
+    if (!recipient) {
+      return NextResponse.json({ error: "Enter a valid recipient email address" }, { status: 400 });
+    }
 
-    // 1. Get the SMTP configurations from env
+    // 1. Get the SMTP configurations from env. This is the app's own mailbox,
+    // never a person's: every email goes out from it, under the seller's name,
+    // with replies going to the seller.
     const smtpHost = process.env.SMTP_HOST;
     const smtpPort = process.env.SMTP_PORT;
     const smtpUser = process.env.SMTP_USER;
     const smtpPass = process.env.SMTP_PASS;
-    const smtpFrom = process.env.SMTP_FROM || smtpUser;
+    const smtpFrom = validEmail(process.env.SMTP_FROM) || smtpUser || "";
 
     if (!smtpHost || !smtpPort || !smtpUser || !smtpPass) {
       console.error("SMTP environment variables are not fully defined in .env file.");
@@ -44,6 +78,19 @@ export async function POST(request: NextRequest) {
     if (!invoice) {
       return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
     }
+
+    // Who the email is from: the seller on the invoice, else the user's profile
+    const profile = invoice.sellerDetails?.businessName
+      ? null
+      : await CompanyProfile.findOne({ userId: session.user.id }).select("businessName email").lean<{
+          businessName?: string;
+          email?: string;
+        }>();
+    const businessName =
+      headerText(invoice.sellerDetails?.businessName || profile?.businessName || session.user.name || "") ||
+      APP_NAME;
+    const replyTo =
+      validEmail(invoice.sellerDetails?.email) || validEmail(profile?.email) || validEmail(session.user.email);
 
     const reservation = await reserveUsage(session.user.id, "emailsSent");
     if (!reservation.ok) return reservation.response;
@@ -100,7 +147,7 @@ export async function POST(request: NextRequest) {
       <body>
         <div class="wrapper">
           <div class="container">
-            <div class="content">${emailBody}</div>
+            <div class="content">${escapeHtml(emailBody)}</div>
           </div>
         </div>
       </body>
@@ -109,9 +156,11 @@ export async function POST(request: NextRequest) {
 
     // 3. Send email using nodemailer SMTP
     const info = await transporter.sendMail({
-      from: smtpFrom,
-      to: emailRecipient,
-      subject: emailSubject,
+      from: { name: `${businessName} via ${APP_NAME}`, address: smtpFrom },
+      ...(replyTo ? { replyTo: { name: businessName, address: replyTo } } : {}),
+      to: recipient,
+      subject: emailSubject.replace(/[\r\n]+/g, " ").trim().slice(0, 200),
+      text: emailBody,
       html: formattedHtml,
       attachments: [
         {
@@ -127,7 +176,7 @@ export async function POST(request: NextRequest) {
     // 4. Update invoice status
     invoice.emailSent = true;
     invoice.emailSentAt = new Date();
-    invoice.emailRecipient = emailRecipient;
+    invoice.emailRecipient = recipient;
 
     // Also update invoice status to "sent" if it was "draft"
     if (invoice.status === "draft") {

@@ -31,6 +31,12 @@
    NODE_ENV=development
    ```
 
+   **Invoice emails:** set the `SMTP_*` keys from `.env.example` to a mailbox made only
+   for the app (for Gmail, a new account with an App Password), not your personal email.
+   Every user's invoices are sent from it as "Business name via Smart Invoice AI", and
+   replies go to the business's own email (the seller's email on the invoice, else the
+   business profile's, else the account's). Gmail sends at most about 500 emails a day.
+
    **Important:** 
    - Generate a secure random string for `NEXTAUTH_SECRET` (you can use `openssl rand -base64 32`)
    - Replace `your-gemini-api-key-here` with your actual Gemini API key
