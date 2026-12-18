@@ -22,23 +22,19 @@ import {
 
 /**
  * How an account's invoice emails go out:
- * - Admins (the app's owner): through SMTP in .env, their own mailbox.
- * - Accounts whose plan allows it and who saved their own mailbox: through it,
- *   from their own address.
+ * - Admins, and accounts whose plan allows it, who saved their own mailbox on
+ *   the Email Template page: through it, from their own address.
+ * - Other admins (the app's owner): through SMTP in .env if it's set, else Resend.
  * - Everyone else: through Resend, from the app's address under their business
  *   name. So nobody else's invoices go out from the owner's email.
  */
 async function mailRouteFor(userId: string, isAdmin: boolean) {
-  if (isAdmin) {
-    const service: MailService | null = smtpReady() ? "smtp" : resendReady() ? "resend" : null;
-    return service ? ({ kind: "app", service } as const) : null;
-  }
-  const plan = await planForUser(userId);
-  if (plan.ownEmail) {
+  if (isAdmin || (await planForUser(userId)).ownEmail) {
     const saved = await SenderEmail.findOne({ userId });
     if (saved) return { kind: "own", saved } as const;
   }
-  return resendReady() ? ({ kind: "app", service: "resend" } as const) : null;
+  if (isAdmin && smtpReady()) return { kind: "app", service: "smtp" as MailService } as const;
+  return resendReady() ? ({ kind: "app", service: "resend" as MailService } as const) : null;
 }
 
 export async function POST(request: NextRequest) {

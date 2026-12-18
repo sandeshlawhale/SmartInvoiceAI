@@ -33,6 +33,8 @@ interface Status {
   allowed: boolean;
   isAdmin: boolean;
   planName: string;
+  /** How invoices go out without a saved email */
+  fallback: "smtp" | "resend" | "none";
   /** False when the server has no EMAIL_ENCRYPTION_KEY */
   available: boolean;
   account: SavedAccount | null;
@@ -134,23 +136,30 @@ export function SenderEmailCard() {
       setStatus({ ...status, account: null });
       setForm(formFrom(null));
       setEditing(false);
-      toast({ title: "Removed", description: "Invoices will be sent by Smart Invoice AI again." });
+      toast({
+        title: "Removed",
+        description:
+          status.fallback === "smtp"
+            ? "Invoices will go through the SMTP mailbox in .env again."
+            : "Invoices will be sent by Smart Invoice AI again.",
+      });
     }
   };
 
   const account = status.account;
   const preset = providerOf(form.provider);
-  const appSending = (
-    <>
-      Your invoice emails are sent as <span className="font-medium text-foreground">&quot;Your business via Smart Invoice AI&quot;</span>,
-      and replies come to your email.
-    </>
-  );
+  const appSending =
+    status.fallback === "smtp" ? (
+      <>Your invoice emails go through the SMTP mailbox set in .env.</>
+    ) : (
+      <>
+        Your invoice emails are sent as <span className="font-medium text-foreground">&quot;Your business via Smart Invoice AI&quot;</span>,
+        and replies come to your email.
+      </>
+    );
 
   let body: React.ReactNode;
-  if (status.isAdmin) {
-    body = <p className="text-sm text-muted-foreground">As an admin, your invoice emails go through the SMTP mailbox set in .env.</p>;
-  } else if (!status.allowed) {
+  if (!status.allowed) {
     body = (
       <div className="space-y-3">
         <p className="text-sm text-muted-foreground">{appSending}</p>
@@ -214,8 +223,8 @@ export function SenderEmailCard() {
     body = (
       <div className="space-y-3">
         <p className="text-sm text-muted-foreground">
-          {appSending} On your plan you can send them from your own email address instead, through your
-          email provider. They&apos;ll show up in your Sent folder.
+          {appSending} {status.isAdmin ? "As an admin" : "On your plan"} you can send them from your own email
+          address instead, through your email provider. They&apos;ll show up in your Sent folder.
         </p>
         <Button onClick={startEditing}>
           <Mail className="h-4 w-4" />

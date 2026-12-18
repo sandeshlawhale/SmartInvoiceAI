@@ -1,8 +1,10 @@
 /**
  * Sends the app's emails, through one of two services:
  *
- * - SMTP (SMTP_* in .env): the owner's own mailbox. Used for admins' invoice
- *   emails, and for the app's own emails (password resets) until Resend is set up.
+ * - SMTP (SMTP_* in .env, optional): the owner's own mailbox. Used for admins'
+ *   invoice emails when they haven't saved their own email on the Email Template
+ *   page, and for the app's own emails (password resets) while Resend is not set
+ *   up or is in test mode.
  * - Resend (RESEND_API_KEY and RESEND_FROM): used for every other user's invoice
  *   emails. RESEND_FROM must be an address on a domain verified in Resend.
  *
@@ -47,6 +49,14 @@ export function smtpReady() {
 
 export function resendReady() {
   return Boolean(process.env.RESEND_API_KEY && validEmail(process.env.RESEND_FROM));
+}
+
+/**
+ * Resend's test address (onboarding@resend.dev) delivers only to the email the
+ * Resend account was made with, so it can't reach other users or customers.
+ */
+export function resendTestMode() {
+  return resendReady() && /@resend\.dev$/i.test(String(process.env.RESEND_FROM).trim());
 }
 
 export interface Mail {
@@ -103,10 +113,12 @@ export async function sendMail(service: MailService, mail: Mail) {
 
 /**
  * The service for the app's own emails, such as password resets: Resend once it
- * is set up, else SMTP. Null when neither is.
+ * is set up with a verified domain, else SMTP. Resend's test address is used
+ * only when there is no SMTP, as it can only reach the Resend account's owner.
+ * Null when neither is set up.
  */
 export function systemMailService(): MailService | null {
-  if (resendReady()) return "resend";
+  if (resendReady() && !(resendTestMode() && smtpReady())) return "resend";
   if (smtpReady()) return "smtp";
   return null;
 }

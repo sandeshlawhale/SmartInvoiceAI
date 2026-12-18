@@ -4,7 +4,7 @@ import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import { planForUser } from "@/lib/plans";
-import { APP_NAME, simpleEmailHtml, validEmail } from "@/lib/mailer";
+import { APP_NAME, resendReady, simpleEmailHtml, smtpReady, validEmail } from "@/lib/mailer";
 import { MAIL_PORTS, PROVIDERS } from "@/lib/email-providers";
 import { openAccount, ownEmailErrorMessage, sendFromOwnEmail } from "@/lib/own-email";
 import { lockSecret, secretBoxReady } from "@/lib/secret-box";
@@ -52,8 +52,10 @@ async function context() {
     userId: session.user.id,
     isAdmin,
     planName: plan.name,
-    // Admins send through the SMTP in .env, so they don't need this
-    allowed: plan.ownEmail === true && !isAdmin,
+    // Admins can always save their own email; without one they use SMTP in .env
+    allowed: isAdmin || plan.ownEmail === true,
+    /** How invoices go out without a saved email: "smtp" (.env), "resend" or "none" */
+    fallback: isAdmin && smtpReady() ? "smtp" : resendReady() ? "resend" : "none",
   };
 }
 
@@ -72,6 +74,7 @@ export async function GET() {
       allowed: ctx.allowed,
       isAdmin: ctx.isAdmin,
       planName: ctx.planName,
+      fallback: ctx.fallback,
       available: secretBoxReady(),
       account: publicView(saved),
     });
@@ -99,7 +102,7 @@ export async function PUT(request: NextRequest) {
     if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     if (!ctx.allowed) {
       return NextResponse.json(
-        { error: ctx.isAdmin ? "Admins send through the SMTP set in .env." : "Upgrade to Pro to send from your own email." },
+        { error: "Upgrade to Pro to send from your own email." },
         { status: 403 }
       );
     }

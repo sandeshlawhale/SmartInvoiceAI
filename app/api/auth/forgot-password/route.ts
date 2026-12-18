@@ -3,7 +3,7 @@ import crypto from "crypto";
 import { connectDB } from "@/lib/db";
 import User from "@/models/User";
 import { isAdminEmail, normalizeEmail } from "@/lib/admin-emails";
-import { APP_NAME, escapeHtml, sendMail, simpleEmailHtml, systemMailService } from "@/lib/mailer";
+import { APP_NAME, escapeHtml, resendTestMode, sendMail, simpleEmailHtml, systemMailService } from "@/lib/mailer";
 
 const LINK_LIFETIME_MS = 60 * 60 * 1000; // 1 hour
 const RESEND_WAIT_MS = 60 * 1000; // one email a minute per account
@@ -29,6 +29,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: "Password reset isn't available right now. Please contact support." },
         { status: 503 }
+      );
+    }
+
+    if (service === "resend" && resendTestMode()) {
+      console.warn(
+        "Password reset: RESEND_FROM is Resend's test address, which only delivers to your Resend account's email. Set up SMTP_* in .env, or verify a domain in Resend, so other users get reset emails."
       );
     }
 

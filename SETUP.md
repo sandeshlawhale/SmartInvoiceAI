@@ -30,7 +30,7 @@ Open `.env` and fill it in. Every key in [.env.example](.env.example) has a comm
 | `ADMIN_EMAILS` | Optional | Who sees the Admin pages |
 | `RESEND_API_KEY`, `RESEND_FROM` | Optional | Invoice emails of Free accounts (and Pro ones without their own email), and password reset emails |
 | `EMAIL_ENCRYPTION_KEY` | For Pro emails | Locks the email passwords Pro users save to send from their own email |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Optional | Admins' invoice emails, and password resets until Resend is set up |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Optional | Admins' invoice emails when they haven't saved their own email in the app, and password resets until Resend has a verified domain |
 | `GSTIN_API_KEY` | Optional | Fills in a business's name and address from its GSTIN |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Optional | Buying Pro passes |
 | `NODE_ENV` | Required | `development` on your computer, `production` when deployed |
@@ -64,10 +64,11 @@ How each email goes out:
 
 | Who sends | Through | From |
 |---|---|---|
-| Admins' invoices | **SMTP** in `.env` (your own mailbox) | Your mailbox, as "Business name via Smart Invoice AI" |
+| Admins who saved their own email | **Their own mailbox** (saved on the Email Template page) | Their own address |
+| Other admins' invoices | **SMTP** in `.env` (your own mailbox), else Resend | Your mailbox, as "Business name via Smart Invoice AI" |
 | Pro accounts that set up their own email | **Their own mailbox** (SMTP details they save) | Their own address |
 | Free accounts, and Pro ones without their own email | **Resend** | `RESEND_FROM`, as "Business name via Smart Invoice AI" |
-| Password reset emails | **Resend**, or SMTP until Resend is set up | The app |
+| Password reset emails | **Resend**, or SMTP until Resend is set up or while it uses `onboarding@resend.dev` | The app |
 
 When an email goes out from the app's address, replies go to the business's own email: the seller's email on the invoice, else the business profile's, else the account's.
 
@@ -90,6 +91,8 @@ Gmail sends at most about 500 emails a day.
 1. Resend needs a domain you own: it can't send from a Gmail address. Add your domain at [resend.com/domains](https://resend.com/domains) and add the DNS records it shows you.
 2. Create an API key at [resend.com/api-keys](https://resend.com/api-keys) and put it in `RESEND_API_KEY`.
 3. Set `RESEND_FROM` to an address on that domain, e.g. `invoices@yourdomain.com`.
+
+Resend's test address, `onboarding@resend.dev`, only delivers to the email your Resend account was made with. While you use it, invoice emails from Free accounts reach only that inbox, and password resets go through SMTP instead if it's set.
 
 Until Resend is set up, Free accounts (and Pro ones without their own email) can't email invoices: the app asks them to download the PDF and send it themselves. Admins and Pro accounts sending from their own email are not affected.
 
