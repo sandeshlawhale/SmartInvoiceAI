@@ -114,6 +114,7 @@ The app's owners (listed in `ADMIN_EMAILS`) get Admin pages to see all accounts 
 | `/` | Landing page, with pricing and FAQ |
 | `/about`, `/contact` | About the app and its roadmap; contact |
 | `/terms`, `/privacy`, `/refund-policy` | Policy pages |
+| `/help/send-from-your-email` | Public guide: connecting Gmail, Zoho, Hostinger, GoDaddy, Yahoo, iCloud and other email accounts |
 | `/login`, `/register`, `/forgot-password`, `/reset-password` | Accounts |
 | `/dashboard` | Totals, sales trend and GST summary |
 | `/invoice/generator` | Make an invoice (with AI Auto Fill) |

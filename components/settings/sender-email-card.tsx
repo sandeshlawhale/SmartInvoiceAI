@@ -2,14 +2,20 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2, Lock, Mail, Send, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, CheckCircle2, Lock, Mail, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TextField } from "@/components/forms/text-field";
 import { useToast } from "@/hooks/use-toast";
-import { MAIL_PORTS, PROVIDERS, type ProviderId } from "@/lib/email-providers";
+import {
+  APP_PASSWORD_PROVIDERS,
+  MAIL_PORTS,
+  OWN_EMAIL_GUIDE_PATH,
+  PROVIDERS,
+  type ProviderId,
+} from "@/lib/email-providers";
 import { formatDate } from "@/lib/utils";
 
 interface SavedAccount {
@@ -234,7 +240,18 @@ export function SenderEmailCard() {
               ))}
             </SelectContent>
           </Select>
-          <p className="text-xs text-muted-foreground">{preset.help}</p>
+          <p className="text-xs text-muted-foreground">
+            {preset.help}{" "}
+            <a
+              href={`${OWN_EMAIL_GUIDE_PATH}#${preset.id === "outlook" ? "microsoft" : preset.id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-link hover:underline"
+            >
+              Step-by-step guide
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          </p>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -248,7 +265,7 @@ export function SenderEmailCard() {
             placeholder="you@yourbusiness.com"
           />
           <TextField
-            label={form.provider === "gmail" ? "App Password" : "Password"}
+            label={APP_PASSWORD_PROVIDERS.includes(form.provider) ? "App Password" : "Password"}
             type="password"
             autoComplete="new-password"
             required={!account}
@@ -333,7 +350,19 @@ export function SenderEmailCard() {
             <span className="rounded-full bg-info-bg px-2 py-0.5 text-xs font-medium text-info">Pro</span>
           )}
         </CardTitle>
-        <CardDescription>Choose which address your invoice emails come from.</CardDescription>
+        <CardDescription>
+          Choose which address your invoice emails come from.{" "}
+          <a
+            href={OWN_EMAIL_GUIDE_PATH}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-0.5 font-medium text-link hover:underline"
+          >
+            How to set up your email
+            <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        </CardDescription>
       </CardHeader>
       <CardContent>{body}</CardContent>
     </Card>
