@@ -17,6 +17,8 @@ export interface IPlan extends Document {
   limits: PlanLimits;
   /** Short lines for the pricing page */
   features: string[];
+  /** Accounts on it may send invoice emails from their own mailbox (SMTP) */
+  ownEmail: boolean;
   /** Shown on the pricing page. Off for a custom plan agreed with one customer. */
   isPublic: boolean;
   /** New accounts, and accounts without a plan, are on it. Always exactly one. */
@@ -45,6 +47,7 @@ const PlanSchema = new Schema<IPlan>(
       aiFillsPerMonth: limit,
     },
     features: { type: [String], default: [] },
+    ownEmail: { type: Boolean, default: false },
     isPublic: { type: Boolean, default: true },
     isDefault: { type: Boolean, default: false },
     archived: { type: Boolean, default: false },

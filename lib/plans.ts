@@ -12,8 +12,9 @@ const STARTER_PLANS = [
     description: "For getting started",
     price: 0,
     interval: "month",
-    limits: { invoicesPerMonth: 30, emailsPerMonth: 30, aiFillsPerMonth: 20 },
-    features: ["30 invoices a month", "30 emails a month", "AI Auto Fill"],
+    limits: { invoicesPerMonth: 30, emailsPerMonth: 20, aiFillsPerMonth: 20 },
+    features: ["30 invoices a month", "20 emails a month", "AI Auto Fill"],
+    ownEmail: false,
     isPublic: true,
     isDefault: true,
   },
@@ -23,8 +24,9 @@ const STARTER_PLANS = [
     description: "For businesses that invoice every day",
     price: 299,
     interval: "month",
-    limits: { invoicesPerMonth: null, emailsPerMonth: 500, aiFillsPerMonth: 300 },
-    features: ["Unlimited invoices", "500 emails a month", "Priority support"],
+    limits: { invoicesPerMonth: null, emailsPerMonth: 300, aiFillsPerMonth: 300 },
+    features: ["Unlimited invoices", "300 emails a month", "Send from your own email", "Priority support"],
+    ownEmail: true,
     isPublic: true,
     isDefault: false,
   },
@@ -146,6 +148,7 @@ export const planInput = z.object({
   }),
   features: z.array(z.string().trim().min(1).max(80)).max(12).default([]),
   isPublic: z.boolean().default(true),
+  ownEmail: z.boolean().default(false),
 });
 
 export type PlanInput = z.infer<typeof planInput>;

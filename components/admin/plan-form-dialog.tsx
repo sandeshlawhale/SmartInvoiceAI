@@ -55,6 +55,7 @@ function PlanForm({ onClose, plan, forUser, initial, onSaved }: PlanFormProps) {
     aiFillsPerMonth: toField(start?.limits.aiFillsPerMonth),
     features: (start?.features ?? []).join("\n"),
     isPublic: forUser ? false : (plan?.isPublic ?? true),
+    ownEmail: start?.ownEmail ?? false,
     note: "",
   });
   const set = (field: keyof typeof form) => (value: string | boolean) =>
@@ -81,6 +82,7 @@ function PlanForm({ onClose, plan, forUser, initial, onSaved }: PlanFormProps) {
           },
           features: form.features.split("\n").map((line) => line.trim()).filter(Boolean),
           isPublic: form.isPublic,
+          ownEmail: form.ownEmail,
           ...(forUser && { assignTo: forUser._id, note: form.note }),
         }),
       });
@@ -191,6 +193,17 @@ function PlanForm({ onClose, plan, forUser, initial, onSaved }: PlanFormProps) {
             placeholder={"One per line, e.g.\nUnlimited invoices\nPriority support"}
           />
           <p className="text-xs text-muted-foreground">Shown on the pricing page</p>
+        </div>
+
+        <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
+          <div>
+            <Label htmlFor="plan-own-email">Send from own email</Label>
+            <p className="text-xs text-muted-foreground">
+              Accounts on this plan can send invoice emails from their own mailbox (SMTP). Without it,
+              emails go through Resend.
+            </p>
+          </div>
+          <Switch id="plan-own-email" checked={form.ownEmail} onChange={set("ownEmail")} />
         </div>
 
         {forUser ? (

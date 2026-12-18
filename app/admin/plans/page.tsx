@@ -101,6 +101,7 @@ export default function AdminPlansPage() {
                       {plan.name}
                       {plan.isDefault && <PlanBadge tone="info">Default</PlanBadge>}
                       {!plan.isPublic && <PlanBadge>Custom</PlanBadge>}
+                      {plan.ownEmail && <PlanBadge>Own email</PlanBadge>}
                       {plan.archived && <PlanBadge>Archived</PlanBadge>}
                     </span>
                     <span className="block text-[13px] text-muted-foreground">

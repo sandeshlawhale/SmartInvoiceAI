@@ -13,6 +13,7 @@ export interface AdminPlan {
   };
   features: string[];
   isPublic: boolean;
+  ownEmail: boolean;
   isDefault: boolean;
   archived: boolean;
   /** Accounts on the plan */

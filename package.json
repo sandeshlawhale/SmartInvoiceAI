@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "next lint",
     "db:update-invoice-index": "node --env-file=.env scripts/drop-old-invoice-index.mjs",
-    "db:seed-demo": "node --env-file=.env scripts/seed-demo.mjs"
+    "db:seed-demo": "node --env-file=.env scripts/seed-demo.mjs",
+    "db:update-email-plans": "node --env-file=.env scripts/update-email-plans.mjs"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
