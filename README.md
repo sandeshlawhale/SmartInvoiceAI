@@ -23,7 +23,7 @@ Type something like *"2 jeans at 1500 each and 3 cotton shirts at 900 for Rohan 
 - CGST + SGST for sales within your state, IGST for sales to other states, worked out from the place of supply
 - Reverse charge, GSTIN on both sides, and the amount in words
 - **GSTIN lookup:** type a GSTIN and the business name and address fill themselves in
-- A separate invoice number series for each seller, following the Indian financial year (e.g. `INV/26-27/001`)
+- A separate invoice number series for each seller, following the Indian financial year, starting with the business's own prefix (e.g. `ST/26-27/001` for Sharma Traders; editable, up to 5 letters or numbers)
 
 ### Invoices your customer can pay
 - A **UPI QR code** on every invoice, already set to the amount

@@ -1,22 +1,26 @@
 import Invoice from "@/models/Invoice";
+import { DEFAULT_INVOICE_PREFIX, INVOICE_PREFIX_PATTERN, financialYear } from "@/lib/invoice-prefix";
 
-/** "26-27" for any date from 1 April 2026 to 31 March 2027 (Indian time). */
-export function financialYear(date?: string | Date): string {
-  const parsed = date ? new Date(date) : new Date();
-  const value = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
-  const india = new Date(value.getTime() + 5.5 * 60 * 60 * 1000);
-  const year = india.getUTCFullYear() - (india.getUTCMonth() < 3 ? 1 : 0);
-  return `${String(year % 100).padStart(2, "0")}-${String((year + 1) % 100).padStart(2, "0")}`;
-}
+export {
+  cleanInvoicePrefix,
+  DEFAULT_INVOICE_PREFIX,
+  financialYear,
+  INVOICE_PREFIX_ERROR,
+  INVOICE_PREFIX_PATTERN,
+  invoiceNumberError,
+  prefixFromName,
+} from "@/lib/invoice-prefix";
 
-/** Next number in a seller's series for the financial year, e.g. INV/26-27/001. */
+/** Next number in a seller's series for the financial year, e.g. ST/26-27/001. */
 export async function nextInvoiceNumber(
   userId: string,
-  sellerId: unknown,
+  seller: { _id?: unknown; invoicePrefix?: string | null } | null | undefined,
   date?: string | Date,
   skip = 0
 ): Promise<string> {
-  const prefix = `INV/${financialYear(date)}/`;
+  const sellerId = seller?._id;
+  const own = seller?.invoicePrefix ?? "";
+  const prefix = `${INVOICE_PREFIX_PATTERN.test(own) ? own : DEFAULT_INVOICE_PREFIX}/${financialYear(date)}/`;
   const used = await Invoice.find({
     userId,
     sellerId: sellerId || null,
@@ -27,13 +31,6 @@ export async function nextInvoiceNumber(
     0
   );
   return `${prefix}${String(last + 1 + skip).padStart(3, "0")}`;
-}
-
-/** GST rule: at most 16 characters, only letters, digits, "-" and "/". */
-export function invoiceNumberError(invoiceNumber: string): string | null {
-  return /^[A-Za-z0-9/-]{1,16}$/.test(invoiceNumber)
-    ? null
-    : "Invoice number can have at most 16 characters: letters, numbers, - and /";
 }
 
 export const isDuplicateKeyError = (error: unknown) =>

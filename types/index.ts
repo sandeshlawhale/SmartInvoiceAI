@@ -187,6 +187,8 @@ export interface Seller {
   currency?: Currency;
   isDefault?: boolean;
   customField?: string;
+  /** Starts this business's invoice numbers, e.g. "ST" in ST/26-27/001 */
+  invoicePrefix?: string;
   createdAt?: string;
   updatedAt?: string;
 }
