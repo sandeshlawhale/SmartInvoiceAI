@@ -3,32 +3,27 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import Invoice from "@/models/Invoice";
-import nodemailer from "nodemailer";
 import { reserveUsage } from "@/lib/usage";
 import CompanyProfile from "@/models/CompanyProfile";
+import {
+  APP_NAME,
+  escapeHtml,
+  headerText,
+  resendReady,
+  sendMail,
+  simpleEmailHtml,
+  smtpReady,
+  validEmail,
+  type MailService,
+} from "@/lib/mailer";
 
-const APP_NAME = "Smart Invoice AI";
-const EMAIL_PATTERN = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
-
-/** Keeps user text from turning into HTML in the email */
-function escapeHtml(text: string) {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-/** One line, no characters that could break an email header */
-function headerText(text: string, max = 100) {
-  return text.replace(/[\r\n<>"]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
-}
-
-function validEmail(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const email = value.trim();
-  return EMAIL_PATTERN.test(email) ? email : null;
+/**
+ * Admins (the app's owner) send through SMTP, their own mailbox. Everyone else
+ * sends through Resend, so nobody else's invoices go out from the owner's email.
+ */
+function mailServiceFor(isAdmin: boolean): MailService | null {
+  if (isAdmin) return smtpReady() ? "smtp" : resendReady() ? "resend" : null;
+  return resendReady() ? "resend" : null;
 }
 
 export async function POST(request: NextRequest) {
@@ -54,20 +49,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Enter a valid recipient email address" }, { status: 400 });
     }
 
-    // 1. Get the SMTP configurations from env. This is the app's own mailbox,
-    // never a person's: every email goes out from it, under the seller's name,
-    // with replies going to the seller.
-    const smtpHost = process.env.SMTP_HOST;
-    const smtpPort = process.env.SMTP_PORT;
-    const smtpUser = process.env.SMTP_USER;
-    const smtpPass = process.env.SMTP_PASS;
-    const smtpFrom = validEmail(process.env.SMTP_FROM) || smtpUser || "";
-
-    if (!smtpHost || !smtpPort || !smtpUser || !smtpPass) {
-      console.error("SMTP environment variables are not fully defined in .env file.");
+    const service = mailServiceFor(session.user.isAdmin === true);
+    if (!service) {
+      console.error("Invoice emails: no mail service is set up (RESEND_* or SMTP_* in .env).");
       return NextResponse.json(
-        { error: "SMTP mail server configuration is incomplete on the server." },
-        { status: 500 }
+        { error: "Sending invoices by email isn't available yet. Please download the PDF and send it yourself." },
+        { status: 503 }
       );
     }
 
@@ -99,69 +86,13 @@ export async function POST(request: NextRequest) {
     // Convert base64 PDF to Buffer for attachment
     const pdfBuffer = Buffer.from(pdfBase64, "base64");
 
-    // Initialize SMTP Transporter
-    const transporter = nodemailer.createTransport({
-      host: smtpHost,
-      port: parseInt(smtpPort),
-      secure: process.env.SMTP_SECURE === "true", // true for port 465, false for 587 or other ports
-      auth: {
-        user: smtpUser,
-        pass: smtpPass,
-      },
-    });
-
-    // Format body into HTML
-    const formattedHtml = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <meta charset="utf-8">
-        <style>
-          body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-            line-height: 1.6;
-            color: #374151;
-            margin: 0;
-            padding: 0;
-            background-color: #f9fafb;
-          }
-          .wrapper {
-            background-color: #f9fafb;
-            padding: 32px 16px;
-          }
-          .container {
-            max-width: 600px;
-            margin: 0 auto;
-            background-color: #ffffff;
-            border-radius: 8px;
-            padding: 32px;
-            border: 1px solid #e5e7eb;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-          }
-          .content {
-            white-space: pre-line;
-            font-size: 16px;
-          }
-        </style>
-      </head>
-      <body>
-        <div class="wrapper">
-          <div class="container">
-            <div class="content">${escapeHtml(emailBody)}</div>
-          </div>
-        </div>
-      </body>
-      </html>
-    `;
-
-    // 3. Send email using nodemailer SMTP
-    const info = await transporter.sendMail({
-      from: { name: `${businessName} via ${APP_NAME}`, address: smtpFrom },
-      ...(replyTo ? { replyTo: { name: businessName, address: replyTo } } : {}),
+    const messageId = await sendMail(service, {
+      fromName: `${businessName} via ${APP_NAME}`,
+      replyTo: replyTo ? { name: businessName, address: replyTo } : null,
       to: recipient,
       subject: emailSubject.replace(/[\r\n]+/g, " ").trim().slice(0, 200),
       text: emailBody,
-      html: formattedHtml,
+      html: simpleEmailHtml(escapeHtml(emailBody)),
       attachments: [
         {
           filename: `Invoice-${invoice.invoiceNumber.replace(/\//g, "-")}.pdf`,
@@ -188,7 +119,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       message: "Email sent successfully",
-      messageId: info.messageId,
+      messageId,
       emailSentAt: invoice.emailSentAt,
     }, { status: 200 });
 
