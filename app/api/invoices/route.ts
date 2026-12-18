@@ -193,11 +193,11 @@ export async function POST(request: NextRequest) {
     let refusedNumber = "";
     for (let attempt = 0; !invoice; attempt++) {
       let invoiceNumber =
-        givenNumber || (await nextInvoiceNumber(userId, seller?._id, body.invoiceDate, skip));
+        givenNumber || (await nextInvoiceNumber(userId, seller, body.invoiceDate, skip));
       // Skip ahead only if the same number comes up again, so the series has no gaps
       if (!givenNumber && invoiceNumber === refusedNumber) {
         skip++;
-        invoiceNumber = await nextInvoiceNumber(userId, seller?._id, body.invoiceDate, skip);
+        invoiceNumber = await nextInvoiceNumber(userId, seller, body.invoiceDate, skip);
       }
       try {
         invoice = await Invoice.create({ ...invoiceData, invoiceNumber });

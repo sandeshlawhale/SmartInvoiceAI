@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import Seller from "@/models/Seller";
 import { toCurrency } from "@/lib/currency";
+import { cleanInvoicePrefix, INVOICE_PREFIX_ERROR } from "@/lib/invoice-number";
 import SellerDesign from "@/models/SellerDesign";
 
 export async function GET(
@@ -74,6 +75,11 @@ export async function PUT(
       currency,
     } = body;
 
+    // Left out keeps the saved prefix; empty goes back to the business name's initials
+    const invoicePrefix =
+      body.invoicePrefix === undefined ? undefined : cleanInvoicePrefix(body.invoicePrefix, businessName);
+    if (invoicePrefix === null) return NextResponse.json({ error: INVOICE_PREFIX_ERROR }, { status: 400 });
+
     await connectDB();
 
     // If this is set as default, unset other defaults
@@ -105,6 +111,7 @@ export async function PUT(
         isDefault,
         customField,
         ...(currency !== undefined && { currency: toCurrency(currency) }),
+        ...(invoicePrefix !== undefined && { invoicePrefix }),
       },
       { new: true, runValidators: true }
     );

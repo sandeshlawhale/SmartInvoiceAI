@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import Seller from "@/models/Seller";
 import { toCurrency } from "@/lib/currency";
+import { cleanInvoicePrefix, INVOICE_PREFIX_ERROR } from "@/lib/invoice-number";
 
 export async function GET(request: NextRequest) {
   try {
@@ -80,6 +81,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const invoicePrefix = cleanInvoicePrefix(body.invoicePrefix, businessName);
+    if (!invoicePrefix) return NextResponse.json({ error: INVOICE_PREFIX_ERROR }, { status: 400 });
+
     // If this is the first seller or set as default, handle default logic
     if (isDefault) {
       await Seller.updateMany(
@@ -108,6 +112,7 @@ export async function POST(request: NextRequest) {
       isDefault: isDefault || false,
       customField,
       currency: toCurrency(currency),
+      invoicePrefix,
     });
 
     return NextResponse.json(seller, { status: 201 });

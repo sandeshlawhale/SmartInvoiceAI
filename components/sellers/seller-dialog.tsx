@@ -15,6 +15,13 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { CurrencySelect } from "@/components/forms/currency-select";
 import { DEFAULT_CURRENCY, toCurrency } from "@/lib/currency";
+import {
+    DEFAULT_INVOICE_PREFIX,
+    INVOICE_PREFIX_ERROR,
+    INVOICE_PREFIX_PATTERN,
+    financialYear,
+    prefixFromName,
+} from "@/lib/invoice-prefix";
 import { AddressFields } from "@/components/forms/address-fields";
 import { GstinDetails, GstinField } from "@/components/forms/gstin-field";
 import { TextField } from "@/components/forms/text-field";
@@ -35,6 +42,8 @@ export function SellerDialog({ onSuccess, initialName }: SellerDialogProps) {
     } = useModalStore();
     const { toast } = useToast();
     const [loading, setLoading] = useState(false);
+    // A new business's prefix follows its name until it's typed in
+    const [prefixEdited, setPrefixEdited] = useState(false);
 
     const [formData, setFormData] = useState({
         businessName: "",
@@ -54,6 +63,7 @@ export function SellerDialog({ onSuccess, initialName }: SellerDialogProps) {
         currency: DEFAULT_CURRENCY,
         isDefault: false,
         customField: "",
+        invoicePrefix: "",
     });
 
     useEffect(() => {
@@ -76,7 +86,10 @@ export function SellerDialog({ onSuccess, initialName }: SellerDialogProps) {
                 currency: toCurrency(editingSeller.currency),
                 isDefault: editingSeller.isDefault || false,
                 customField: editingSeller.customField || "",
+                // Older businesses have none: they number with INV, as before
+                invoicePrefix: editingSeller.invoicePrefix || DEFAULT_INVOICE_PREFIX,
             });
+            setPrefixEdited(true);
         } else {
             setFormData({
                 businessName: initialName || "",
@@ -96,7 +109,9 @@ export function SellerDialog({ onSuccess, initialName }: SellerDialogProps) {
                 currency: DEFAULT_CURRENCY,
                 isDefault: false,
                 customField: "",
+                invoicePrefix: prefixFromName(initialName),
             });
+            setPrefixEdited(false);
         }
     }, [editingSeller, isSellerModalOpen, initialName]);
 
@@ -105,6 +120,9 @@ export function SellerDialog({ onSuccess, initialName }: SellerDialogProps) {
         setFormData((prev) => ({
             ...prev,
             businessName: ((replace || !prev.businessName) && details.name) || prev.businessName,
+            ...(!prefixEdited && details.name && (replace || !prev.businessName)
+                ? { invoicePrefix: prefixFromName(details.name) }
+                : {}),
             address: ((replace || !prev.address) && details.address) || prev.address,
             city: ((replace || !prev.city) && details.city) || prev.city,
             state: ((replace || !prev.state) && details.state) || prev.state,
@@ -122,6 +140,11 @@ export function SellerDialog({ onSuccess, initialName }: SellerDialogProps) {
                 description: "Business name is required",
                 variant: "destructive",
             });
+            return;
+        }
+
+        if (formData.invoicePrefix && !INVOICE_PREFIX_PATTERN.test(formData.invoicePrefix)) {
+            toast({ title: "Error", description: INVOICE_PREFIX_ERROR, variant: "destructive" });
             return;
         }
 
@@ -195,7 +218,33 @@ export function SellerDialog({ onSuccess, initialName }: SellerDialogProps) {
                                 label="Business Name"
                                 required
                                 value={formData.businessName}
-                                onChange={(businessName) => setFormData({ ...formData, businessName })}
+                                onChange={(businessName) =>
+                                    setFormData({
+                                        ...formData,
+                                        businessName,
+                                        ...(!prefixEdited && { invoicePrefix: prefixFromName(businessName) }),
+                                    })
+                                }
+                            />
+                            <TextField
+                                label="Invoice Prefix"
+                                maxLength={5}
+                                autoComplete="off"
+                                hint={
+                                    <>
+                                        Numbers look like {formData.invoicePrefix || prefixFromName(formData.businessName)}/
+                                        {financialYear()}/001
+                                        {editingSeller && ". Invoices already made keep theirs."}
+                                    </>
+                                }
+                                value={formData.invoicePrefix}
+                                onChange={(invoicePrefix) => {
+                                    setPrefixEdited(true);
+                                    setFormData({
+                                        ...formData,
+                                        invoicePrefix: invoicePrefix.toUpperCase().replace(/[^A-Z0-9]/g, ""),
+                                    });
+                                }}
                             />
                             <TextField
                                 label="PAN"

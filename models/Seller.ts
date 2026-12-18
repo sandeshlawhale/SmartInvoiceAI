@@ -22,6 +22,8 @@ export interface ISeller extends Document {
   currency?: Currency;
   isDefault?: boolean;
   customField?: string;
+  /** Starts this business's invoice numbers, e.g. "ST" in ST/26-27/001 */
+  invoicePrefix?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -110,6 +112,13 @@ const SellerSchema: Schema = new Schema(
     customField: {
       type: String,
       trim: true,
+    },
+    // Businesses made before prefixes have none, and keep numbering with INV
+    invoicePrefix: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      match: /^[A-Z0-9]{1,5}$/,
     },
   },
   {

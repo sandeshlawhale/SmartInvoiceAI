@@ -1,10 +1,5 @@
 import mongoose from "mongoose";
 
-const MONGODB_URI = process.env.MONGODB_URI || "";
-
-if (!MONGODB_URI) {
-  throw new Error("Please define the MONGODB_URI environment variable inside .env");
-}
 
 interface MongooseCache {
   conn: typeof mongoose | null;
@@ -26,6 +21,13 @@ export async function connectDB(): Promise<typeof mongoose> {
   if (cached.conn) {
     console.log("[DB] Using cached connection");
     return cached.conn;
+  }
+
+  // Checked here, not when the file loads, so a build without MONGODB_URI (such
+  // as a preview) still succeeds; only requests that need the database fail.
+  const MONGODB_URI = process.env.MONGODB_URI;
+  if (!MONGODB_URI) {
+    throw new Error("Please define the MONGODB_URI environment variable inside .env");
   }
 
   if (!cached.promise) {
