@@ -1,59 +1,123 @@
 # Smart Invoice AI
 
-A complete AI-powered invoice management system built with Next.js, TypeScript, MongoDB, and Gemini.
+**One sentence in, GST invoice out.** Smart Invoice AI is an invoice maker for Indian businesses. Describe a sale in plain words, and it builds a GST-ready invoice your customer can pay by UPI, then emails it, tracks the payment and adds it to your GST summary.
 
-## Features
+![Landing page](docs/screenshots/landing.webp)
 
-- 🤖 AI-powered invoice generation and auto-fill
-- 📄 OCR-based invoice reading
-- 📊 Dashboard with sales and GST summaries, and PDF export
-- 👥 Customer and product management
-- 🔐 Secure authentication with NextAuth
+> To run it on your own computer, see **[SETUP.md](SETUP.md)**.
 
-## Tech Stack
+---
 
-- **Frontend**: Next.js 14+ (App Router), TypeScript, TailwindCSS, ShadCN UI
-- **Backend**: Next.js API Routes, Mongoose
-- **AI**: Gemini API (direct calls)
-- **OCR**: Tesseract.js
-- **Auth**: NextAuth.js
+## Who it's for
 
-## Getting Started
+Freelancers, shops, studios and small businesses in India who need proper tax invoices (with CGST, SGST or IGST worked out correctly) without learning accounting software.
 
-1. Install dependencies:
-```bash
-npm install
-```
+## What it does
 
-2. Set up environment variables:
-```bash
-cp .env.example .env
-# Edit .env with your MongoDB URI, Gemini API key, and NextAuth secret
-```
+### AI Auto Fill: an invoice from one sentence
+Type something like *"2 jeans at 1500 each and 3 cotton shirts at 900 for Rohan Gupta, GSTIN 27XXXXX"* and AI (Google Gemini) fills in the customer, items, quantities, prices and GST. A live preview of the invoice sits next to the form and updates as you type.
 
-3. Run the development server:
-```bash
-npm run dev
-```
+![Invoice Generator](docs/screenshots/invoice-generator.webp)
 
-4. Open [http://localhost:3000](http://localhost:3000) in your browser.
+### GST done for you
+- CGST + SGST for sales within your state, IGST for sales to other states, worked out from the place of supply
+- Reverse charge, GSTIN on both sides, and the amount in words
+- **GSTIN lookup:** type a GSTIN and the business name and address fill themselves in
+- A separate invoice number series for each seller, following the Indian financial year (e.g. `INV/26-27/001`)
 
-## Project Structure
+### Invoices your customer can pay
+- A **UPI QR code** on every invoice, already set to the amount
+- Bank details, Terms & Conditions, signature and logo
+- Print-ready **A4 and A5 PDFs**
+- Invoices in **rupees or US dollars**, converted at the live exchange rate
 
-```
-/app
-  /api          # API routes
-  /dashboard    # Dashboard page
-  /invoice      # Invoice pages
-  /products     # Products page
-  /customers    # Customers page
-  /settings     # Settings page
-  /login        # Login page
-  /register     # Register page
+### Your own invoice design
+Pick a template, then change the colours, fonts, logo, header, footer and which sections show. Each business profile keeps its own design, and every invoice remembers the design it was made with.
 
-/components     # Reusable components
-/lib            # Utilities and configurations
-/hooks          # Custom React hooks
-/models         # Mongoose models
-/utils          # Helper functions
-```
+![Customize Invoice](docs/screenshots/customize-invoice.webp)
+
+### Invoice Tracker
+Every invoice in one list, with its status: **Draft, Sent, Partially paid, Paid, Overdue or Cancelled**. Record payments as they come in, including split payments with the date each part was paid.
+
+![Invoice Tracker](docs/screenshots/invoices.webp)
+
+### Email invoices in one click
+Send the invoice PDF straight to the customer from the app. Emails show **your business name** as the sender, and when the customer clicks Reply it goes to **your own email**. Write your email once as a template with variables such as `{{invoiceNumber}}` and `{{businessName}}`, and preview it before sending.
+
+![Email Template](docs/screenshots/email-settings.webp)
+
+### Dashboard
+Totals for invoices, money received, this month's sales and GST collected this year, a six-month sales trend, a GST summary and your latest invoices. Export it all as a PDF.
+
+![Dashboard](docs/screenshots/dashboard.webp)
+
+### Customers and products
+Save customers (with GSTIN, address and email) and products (with price, HSN/SAC code and GST rate) once, then pick them while making an invoice. Products can be **packages** of several items, and **services can have a duration**, so the end date fills itself in.
+
+![Customers](docs/screenshots/customers.webp)
+![Products](docs/screenshots/products.webp)
+
+### Several businesses in one account
+Add more than one business profile (each with its own GSTIN, bank details, invoice numbers and design) and choose which one an invoice is from.
+
+### Plans and billing
+| | Free | Pro |
+|---|---|---|
+| Invoices a month | 30 | Unlimited |
+| Emails a month | 30 | 500 |
+| AI Auto Fill a month | 20 | 300 |
+| Price | ₹0 | ₹299 per month |
+
+Pro is bought as a one-time pass on the Billing page, paid with **Razorpay** (UPI, cards and netbanking). There's no auto-renewal. Usage is shown in the account menu, and the app tells you when a limit is reached.
+
+![Billing](docs/screenshots/billing.webp)
+
+### Accounts
+- Sign up with email and password, or **Continue with Google**
+- **Forgot password:** get a reset link by email that works once, for one hour
+- Light and dark themes
+
+![Login](docs/screenshots/login.webp)
+
+### Admin pages
+The app's owners (listed in `ADMIN_EMAILS`) get Admin pages to see all accounts and their usage, create and edit plans, and give a plan to an account, for example a paid plan agreed by email, which ends after 31 days.
+
+---
+
+## Coming soon
+- **Invoice Reader:** make an invoice from a photo of a bill (the page is in the app, switched off for now)
+- PDF bills in the Invoice Reader
+- Team collaboration
+- Mobile app
+
+## Built with
+- **Next.js 14** (App Router) and **TypeScript**
+- **Tailwind CSS** with Radix UI components, and **next-themes** for dark mode
+- **MongoDB** with Mongoose
+- **NextAuth.js** for email/password and Google sign-in
+- **Google Gemini** for AI Auto Fill and the Invoice Reader, with **Tesseract.js** for reading images
+- **Resend** and **Nodemailer (SMTP)** for emails
+- **Razorpay** for payments
+- **Recharts** for charts, **jsPDF** and **html2canvas** for PDFs, **qrcode** for UPI QR codes
+- **react-hook-form** and **zod** for forms, **zustand** for app state
+
+## Pages
+| Page | What it's for |
+|---|---|
+| `/` | Landing page, with pricing and FAQ |
+| `/about`, `/contact` | About the app and its roadmap; contact |
+| `/terms`, `/privacy`, `/refund-policy` | Policy pages |
+| `/login`, `/register`, `/forgot-password`, `/reset-password` | Accounts |
+| `/dashboard` | Totals, sales trend and GST summary |
+| `/invoice/generator` | Make an invoice (with AI Auto Fill) |
+| `/invoice` | Invoice Tracker: all invoices, payments and emails |
+| `/invoice/reader` | Invoice Reader (coming soon) |
+| `/customers`, `/products` | Saved customers and products |
+| `/settings` | Business profiles |
+| `/settings/customize` | Invoice design |
+| `/settings/email` | Email template |
+| `/billing` | Plans and Pro passes |
+| `/admin` | Admin: overview, accounts and plans |
+
+## Author
+Made by **Sandesh Lawhale**: [GitHub](https://github.com/sandeshlawhale) · [LinkedIn](https://linkedin.com/in/sandeshlawhale) · [Portfolio](https://sandeshlawhale.com)
