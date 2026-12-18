@@ -5,6 +5,9 @@ import { connectDB } from "@/lib/db";
 import Invoice from "@/models/Invoice";
 import { reserveUsage } from "@/lib/usage";
 import CompanyProfile from "@/models/CompanyProfile";
+import SenderEmail from "@/models/SenderEmail";
+import { planForUser } from "@/lib/plans";
+import { openAccount, ownEmailErrorMessage, sendFromOwnEmail } from "@/lib/own-email";
 import {
   APP_NAME,
   escapeHtml,
@@ -18,12 +21,24 @@ import {
 } from "@/lib/mailer";
 
 /**
- * Admins (the app's owner) send through SMTP, their own mailbox. Everyone else
- * sends through Resend, so nobody else's invoices go out from the owner's email.
+ * How an account's invoice emails go out:
+ * - Admins (the app's owner): through SMTP in .env, their own mailbox.
+ * - Accounts whose plan allows it and who saved their own mailbox: through it,
+ *   from their own address.
+ * - Everyone else: through Resend, from the app's address under their business
+ *   name. So nobody else's invoices go out from the owner's email.
  */
-function mailServiceFor(isAdmin: boolean): MailService | null {
-  if (isAdmin) return smtpReady() ? "smtp" : resendReady() ? "resend" : null;
-  return resendReady() ? "resend" : null;
+async function mailRouteFor(userId: string, isAdmin: boolean) {
+  if (isAdmin) {
+    const service: MailService | null = smtpReady() ? "smtp" : resendReady() ? "resend" : null;
+    return service ? ({ kind: "app", service } as const) : null;
+  }
+  const plan = await planForUser(userId);
+  if (plan.ownEmail) {
+    const saved = await SenderEmail.findOne({ userId });
+    if (saved) return { kind: "own", saved } as const;
+  }
+  return resendReady() ? ({ kind: "app", service: "resend" } as const) : null;
 }
 
 export async function POST(request: NextRequest) {
@@ -49,16 +64,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Enter a valid recipient email address" }, { status: 400 });
     }
 
-    const service = mailServiceFor(session.user.isAdmin === true);
-    if (!service) {
+    await connectDB();
+
+    const route = await mailRouteFor(session.user.id, session.user.isAdmin === true);
+    if (!route) {
       console.error("Invoice emails: no mail service is set up (RESEND_* or SMTP_* in .env).");
       return NextResponse.json(
         { error: "Sending invoices by email isn't available yet. Please download the PDF and send it yourself." },
         { status: 503 }
       );
     }
-
-    await connectDB();
 
     // 2. Fetch invoice to verify ownership and get details
     const invoice = await Invoice.findOne({ _id: invoiceId, userId: session.user.id });
@@ -86,9 +101,7 @@ export async function POST(request: NextRequest) {
     // Convert base64 PDF to Buffer for attachment
     const pdfBuffer = Buffer.from(pdfBase64, "base64");
 
-    const messageId = await sendMail(service, {
-      fromName: `${businessName} via ${APP_NAME}`,
-      replyTo: replyTo ? { name: businessName, address: replyTo } : null,
+    const mail = {
       to: recipient,
       subject: emailSubject.replace(/[\r\n]+/g, " ").trim().slice(0, 200),
       text: emailBody,
@@ -99,7 +112,44 @@ export async function POST(request: NextRequest) {
           content: pdfBuffer,
         },
       ],
-    });
+    };
+
+    let messageId: string;
+    let sentFrom: string | null = null;
+    if (route.kind === "own") {
+      // From their own address; replies go to the seller's email if it's a different one
+      const ownReplyTo = replyTo && replyTo.toLowerCase() !== route.saved.fromEmail ? replyTo : null;
+      try {
+        messageId = await sendFromOwnEmail(openAccount(route.saved), {
+          ...mail,
+          fromName: businessName,
+          replyTo: ownReplyTo ? { name: businessName, address: ownReplyTo } : null,
+        });
+      } catch (error) {
+        console.error("Own email send failed:", error);
+        const message = ownEmailErrorMessage(error);
+        await SenderEmail.updateOne({ _id: route.saved._id }, { lastError: message });
+        await release?.();
+        release = null;
+        return NextResponse.json(
+          {
+            error: `${message} Update your email settings on the Email Template page.`,
+            code: "OWN_EMAIL_FAILED",
+          },
+          { status: 502 }
+        );
+      }
+      sentFrom = route.saved.fromEmail;
+      if (route.saved.lastError || !route.saved.verifiedAt) {
+        await SenderEmail.updateOne({ _id: route.saved._id }, { lastError: "", verifiedAt: new Date() });
+      }
+    } else {
+      messageId = await sendMail(route.service, {
+        ...mail,
+        fromName: `${businessName} via ${APP_NAME}`,
+        replyTo: replyTo ? { name: businessName, address: replyTo } : null,
+      });
+    }
 
     // The email is out: it counts even if saving the invoice below fails
     release = null;
@@ -120,6 +170,7 @@ export async function POST(request: NextRequest) {
       success: true,
       message: "Email sent successfully",
       messageId,
+      sentFrom,
       emailSentAt: invoice.emailSentAt,
     }, { status: 200 });
 
