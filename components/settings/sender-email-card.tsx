@@ -208,8 +208,8 @@ export function SenderEmailCard() {
     body = (
       <div className="space-y-3">
         <p className="text-sm text-muted-foreground">
-          {appSending} With Pro you can send them from your own email address instead, through your email
-          provider. They&apos;ll show up in your Sent folder.
+          {appSending} On your plan you can send them from your own email address instead, through your
+          email provider. They&apos;ll show up in your Sent folder.
         </p>
         <Button onClick={startEditing}>
           <Mail className="h-4 w-4" />

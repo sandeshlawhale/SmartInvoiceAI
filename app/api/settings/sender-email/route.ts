@@ -63,6 +63,11 @@ export async function GET() {
     const ctx = await context();
     if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     const saved = await SenderEmail.findOne({ userId: ctx.userId });
+    if (ctx.allowed && !secretBoxReady()) {
+      console.warn(
+        "Send from own email is off: EMAIL_ENCRYPTION_KEY is missing or shorter than 32 characters in .env. Pro accounts' emails go through Resend until it's set."
+      );
+    }
     return NextResponse.json({
       allowed: ctx.allowed,
       isAdmin: ctx.isAdmin,
