@@ -14,6 +14,9 @@ export interface IUser extends Document {
   planAssignedAt?: Date;
   /** Why an admin gave this plan, e.g. the deal agreed */
   planNote?: string;
+  /** SHA-256 of the latest password reset link's token; the token itself is only emailed */
+  passwordResetTokenHash?: string;
+  passwordResetExpires?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -54,6 +57,14 @@ const UserSchema: Schema = new Schema(
     planNote: {
       type: String,
       trim: true,
+    },
+    passwordResetTokenHash: {
+      type: String,
+      index: true,
+      sparse: true,
+    },
+    passwordResetExpires: {
+      type: Date,
     },
   },
   {
