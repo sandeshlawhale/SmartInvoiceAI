@@ -6,6 +6,8 @@ declare module "next-auth" {
       id: string;
       email: string;
       name: string;
+      /** Shows the Admin pages. The admin APIs check again themselves. */
+      isAdmin: boolean;
     };
   }
 
@@ -13,6 +15,8 @@ declare module "next-auth" {
     id: string;
     email: string;
     name: string;
+    /** The email is proven to belong to this person */
+    verified?: boolean;
   }
 }
 
@@ -21,5 +25,6 @@ declare module "next-auth/jwt" {
     id: string;
     email: string;
     name: string;
+    verified?: boolean;
   }
 }

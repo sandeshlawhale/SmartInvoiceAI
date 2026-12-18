@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -10,8 +10,10 @@ import * as z from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { AuthLayout } from "@/components/auth-layout";
+import { GoogleSignInButton } from "@/components/google-sign-in-button";
 import { useToast } from "@/hooks/use-toast";
+import { returnTo, withReturnTo } from "@/lib/return-to";
 
 const loginSchema = z.object({
   email: z.string().email("Invalid email address"),
@@ -22,6 +24,8 @@ type LoginFormData = z.infer<typeof loginSchema>;
 
 export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [registerHref, setRegisterHref] = useState("/register");
   const router = useRouter();
   const { toast } = useToast();
 
@@ -32,6 +36,14 @@ export default function LoginPage() {
   } = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
   });
+
+  // Auth.js sends failed Google sign-ins back here with ?error=
+  useEffect(() => {
+    setAuthError(new URLSearchParams(window.location.search).get("error"));
+    setRegisterHref(withReturnTo("/register"));
+  }, []);
+
+  const needsLinking = authError === "OAuthAccountNotLinked";
 
   const onSubmit = async (data: LoginFormData) => {
     setIsLoading(true);
@@ -48,8 +60,11 @@ export default function LoginPage() {
           description: "Invalid email or password",
           variant: "destructive",
         });
+      } else if (needsLinking) {
+        // The password proved ownership, so Google can now be connected
+        await signIn("google", { callbackUrl: returnTo() });
       } else {
-        router.push("/dashboard");
+        router.push(returnTo());
         router.refresh();
       }
     } catch {
@@ -64,50 +79,58 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/30 p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="space-y-1">
-          <CardTitle className="text-xl font-bold">Login</CardTitle>
-          <CardDescription>Enter your credentials to access your account</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="you@example.com"
-                {...register("email")}
-              />
-              {errors.email && (
-                <p className="text-sm text-destructive">{errors.email.message}</p>
-              )}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                placeholder="••••••••"
-                {...register("password")}
-              />
-              {errors.password && (
-                <p className="text-sm text-destructive">{errors.password.message}</p>
-              )}
-            </div>
-            <Button type="submit" className="w-full" disabled={isLoading}>
-              {isLoading ? "Logging in..." : "Login"}
-            </Button>
-          </form>
-          <div className="mt-4 text-center text-sm">
-            <span className="text-muted-foreground">Don&apos;t have an account? </span>
-            <Link href="/register" className="text-primary hover:underline">
-              Register
+    <AuthLayout
+      title="Login"
+      description="Enter your credentials to access your account"
+    >
+      {authError && (
+        <p role="alert" className="mb-4 rounded-lg bg-bad-bg p-3 text-sm text-bad">
+          {needsLinking
+            ? "An account with this email already exists. Log in with your password to connect Google."
+            : "Sign-in failed. Please try again."}
+        </p>
+      )}
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="email">Email</Label>
+          <Input
+            id="email"
+            type="email"
+            placeholder="you@example.com"
+            {...register("email")}
+          />
+          {errors.email && (
+            <p role="alert" className="text-[13px] text-bad">{errors.email.message}</p>
+          )}
+        </div>
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <Label htmlFor="password">Password</Label>
+            <Link href="/forgot-password" className="text-[13px] font-medium text-link hover:underline">
+              Forgot password?
             </Link>
           </div>
-        </CardContent>
-      </Card>
-    </div>
+          <Input
+            id="password"
+            type="password"
+            placeholder="••••••••"
+            {...register("password")}
+          />
+          {errors.password && (
+            <p role="alert" className="text-[13px] text-bad">{errors.password.message}</p>
+          )}
+        </div>
+        <Button type="submit" size="lg" className="w-full" disabled={isLoading}>
+          {isLoading ? "Logging in..." : "Login"}
+        </Button>
+      </form>
+      <GoogleSignInButton />
+      <div className="mt-4 text-center text-sm">
+        <span className="text-muted-foreground">Don&apos;t have an account? </span>
+        <Link href={registerHref} className="font-medium text-link hover:underline">
+          Register
+        </Link>
+      </div>
+    </AuthLayout>
   );
 }

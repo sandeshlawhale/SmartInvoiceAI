@@ -1,11 +1,16 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
+import { defineModel } from "@/lib/define-model";
 
 export interface IInvoiceCustomization extends Document {
   userId: mongoose.Types.ObjectId;
   logoUrl?: string;
+  signatureUrl?: string;
   businessName: string;
+  businessNameChosen?: boolean;
   tagline?: string;
   primaryColor: string;
+  template?: string;
+  paperSize?: string;
   headerLayout: string;
   footerLayout: string;
   showLogo: boolean;
@@ -20,6 +25,13 @@ export interface IInvoiceCustomization extends Document {
   showWebsiteFooter: boolean;
   showSocialLinks: boolean;
   showPoweredBy: boolean;
+  showHsn?: boolean;
+  showServiceDates?: boolean;
+  showPaymentDetails?: boolean;
+  showTerms?: boolean;
+  showSignature?: boolean;
+  showUpiQr?: boolean;
+  showAmountInWords?: boolean;
   thankYouMessage: string;
   notes: string;
   website?: string;
@@ -40,10 +52,19 @@ const InvoiceCustomizationSchema: Schema = new Schema(
       type: String,
       default: "",
     },
+    signatureUrl: {
+      type: String,
+      default: "",
+    },
     businessName: {
       type: String,
-      required: true,
-      default: "Smart Invoice AI",
+      default: "", // empty: invoices show the seller's name
+    },
+    // Older records got the account name as businessName without the user
+    // choosing it. Set once the user has saved from the Customize page.
+    businessNameChosen: {
+      type: Boolean,
+      default: false,
     },
     tagline: {
       type: String,
@@ -53,6 +74,16 @@ const InvoiceCustomizationSchema: Schema = new Schema(
       type: String,
       default: "#3b82f6", // Default Indigo/Blue color
     },
+    // Settings without a default here get it from DEFAULT_DESIGN
+    template: String,
+    paperSize: String,
+    showHsn: Boolean,
+    showServiceDates: Boolean,
+    showPaymentDetails: Boolean,
+    showTerms: Boolean,
+    showSignature: Boolean,
+    showUpiQr: Boolean,
+    showAmountInWords: Boolean,
     headerLayout: {
       type: String,
       enum: ["layout1", "layout2", "layout3"],
@@ -117,15 +148,15 @@ const InvoiceCustomizationSchema: Schema = new Schema(
     },
     notes: {
       type: String,
-      default: "Create professional invoices effortlessly with Smart Invoice AI.",
+      default: "",
     },
     website: {
       type: String,
-      default: "www.smartinvoice.ai",
+      default: "",
     },
     socialLinks: {
       type: String,
-      default: "@smartinvoiceai",
+      default: "",
     },
   },
   {
@@ -135,8 +166,6 @@ const InvoiceCustomizationSchema: Schema = new Schema(
 
 InvoiceCustomizationSchema.index({ userId: 1 });
 
-const InvoiceCustomization: Model<IInvoiceCustomization> =
-  mongoose.models.InvoiceCustomization ||
-  mongoose.model<IInvoiceCustomization>("InvoiceCustomization", InvoiceCustomizationSchema);
+const InvoiceCustomization = defineModel<Model<IInvoiceCustomization>>("InvoiceCustomization", InvoiceCustomizationSchema);
 
 export default InvoiceCustomization;

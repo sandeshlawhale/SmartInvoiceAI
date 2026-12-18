@@ -5,6 +5,7 @@ const config = {
   content: [
     './pages/**/*.{ts,tsx}',
     './components/**/*.{ts,tsx}',
+    './constants/**/*.js',
     './app/**/*.{ts,tsx}',
     './src/**/*.{ts,tsx}',
   ],
@@ -18,14 +19,32 @@ const config = {
       },
     },
     extend: {
+      /* Landing and About pages only: the variables are set there (components/landing/fonts.ts) */
+      fontFamily: {
+        display: ["var(--font-display)", "ui-sans-serif", "system-ui", "sans-serif"],
+        ledger: ["var(--font-ledger)", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
+        sign: ["var(--font-sign)", "cursive"],
+      },
       colors: {
+        /* Invoice paper: white, and a softened white in dark mode so it doesn't glow */
+        paper: "hsl(var(--paper))",
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
         background: "hsl(var(--background))",
+        /* Page behind the cards, and the surface behind an invoice */
+        canvas: "hsl(var(--canvas))",
+        desk: "hsl(var(--desk))",
+        link: "hsl(var(--link))",
+        /* Status colours: text and matching background */
+        ok: { DEFAULT: "hsl(var(--ok))", bg: "hsl(var(--ok-bg))" },
+        info: { DEFAULT: "hsl(var(--info))", bg: "hsl(var(--info-bg))" },
+        bad: { DEFAULT: "hsl(var(--bad))", bg: "hsl(var(--bad-bg))" },
+        neu: { DEFAULT: "hsl(var(--neu))", bg: "hsl(var(--neu-bg))" },
         foreground: "hsl(var(--foreground))",
         primary: {
           DEFAULT: "hsl(var(--primary))",
+          hover: "hsl(var(--primary-hover))",
           foreground: "hsl(var(--primary-foreground))",
         },
         secondary: {

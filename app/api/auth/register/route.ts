@@ -2,11 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { connectDB } from "@/lib/db";
 import User from "@/models/User";
+import { isAdminEmail, normalizeEmail } from "@/lib/admin-emails";
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { name, email, password } = body;
+    const { name, password } = body;
+    const email = typeof body.email === "string" ? normalizeEmail(body.email) : "";
 
     if (!name || !email || !password) {
       return NextResponse.json(
@@ -18,6 +20,15 @@ export async function POST(request: NextRequest) {
     if (password.length < 6) {
       return NextResponse.json(
         { error: "Password must be at least 6 characters" },
+        { status: 400 }
+      );
+    }
+
+    // An admin email must be proven, and Google does that. A password account
+    // here would let anyone claim the address first.
+    if (isAdminEmail(email)) {
+      return NextResponse.json(
+        { error: "Please continue with Google for this email" },
         { status: 400 }
       );
     }

@@ -2,8 +2,17 @@
 
 import { useState, useEffect } from "react";
 import { DashboardLayout } from "@/components/layout/dashboard-layout";
+import {
+  EmptyRow,
+  ListCard,
+  ListSkeleton,
+  PageAction,
+} from "@/components/layout/list-page";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { IconAction } from "@/components/ui/icon-action";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CurrencySelect } from "@/components/forms/currency-select";
+import { CURRENCY_LABELS, toCurrency, type Currency } from "@/lib/currency";
 import { SellerDialog } from "@/components/sellers/seller-dialog";
 import { useModalStore } from "@/store/useModalStore";
 import {
@@ -15,9 +24,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Edit, Trash2 } from "lucide-react";
+import { Check, Edit, Trash2 } from "lucide-react";
 import type { Seller } from "@/types";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   Popover,
   PopoverContent,
@@ -28,6 +36,7 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [sellers, setSellers] = useState<Seller[]>([]);
   const { onOpenSellerModal } = useModalStore();
+  const [idToDelete, setIdToDelete] = useState<string | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -48,8 +57,10 @@ export default function SettingsPage() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this seller?")) return;
+  const confirmDelete = async () => {
+    const id = idToDelete;
+    setIdToDelete(null);
+    if (!id) return;
 
     try {
       const response = await fetch(`/api/sellers/${id}`, {
@@ -101,143 +112,137 @@ export default function SettingsPage() {
     }
   };
 
+  const handleCurrency = async (seller: Seller, currency: Currency) => {
+    try {
+      const response = await fetch(`/api/sellers/${seller._id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...seller, currency }),
+      });
+      if (!response.ok) throw new Error("Failed to update currency");
+      toast({
+        title: "Success",
+        description: `New invoices from ${seller.businessName} start in ${CURRENCY_LABELS[currency]}`,
+      });
+      fetchSellers();
+    } catch {
+      toast({ title: "Error", description: "Failed to update the currency", variant: "destructive" });
+    }
+  };
+
   if (loading) {
     return (
       <DashboardLayout>
-        <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <Skeleton className="h-9 w-32 mb-2" />
-              <Skeleton className="h-5 w-48" />
-            </div>
-            <Skeleton className="h-10 w-32" />
-          </div>
-          <Card>
-            <CardHeader>
-              <Skeleton className="h-6 w-24" />
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-10 w-full" />
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+        <ListSkeleton />
       </DashboardLayout>
     );
   }
 
   return (
-    <DashboardLayout>
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-muted-foreground">Manage your seller profiles</p>
-          </div>
-          <Button onClick={() => onOpenSellerModal()}>
-            <Plus className="mr-2 h-4 w-4" />
-            Add Profile
-          </Button>
-        </div>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Profiles</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Business Name</TableHead>
-                  <TableHead>GSTIN</TableHead>
-                  <TableHead>Phone</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Default</TableHead>
-                  <TableHead>Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {sellers.length > 0 ? (
-                  sellers.map((seller) => (
-                    <TableRow key={seller._id}>
-                      <TableCell className="font-medium">
-                        {seller.businessName}
-                      </TableCell>
-                      <TableCell>{seller.gstin || "-"}</TableCell>
-                      <TableCell>{seller.phone || "-"}</TableCell>
-                      <TableCell>{seller.email || "-"}</TableCell>
-                      <TableCell>
-                        {seller.isDefault ? (
-                          <span className="text-xs bg-primary text-primary-foreground px-2 py-1 rounded">
-                            Default
-                          </span>
-                        ) : (
-                          <Popover>
-                            <PopoverTrigger asChild>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-7 text-xs"
-                              >
-                                Set Default
-                              </Button>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-60">
-                              <div className="grid gap-4">
-                                <div className="space-y-2">
-                                  <h4 className="font-medium leading-none">Confirm Action</h4>
-                                  <p className="text-sm text-muted-foreground">
-                                    Set {seller.businessName} as your default profile?
-                                  </p>
-                                </div>
-                                <div className="flex justify-end gap-2">
-                                  <Button
-                                    size="sm"
-                                    onClick={() => handleSetDefault(seller)}
-                                  >
-                                    Confirm
-                                  </Button>
-                                </div>
+    <DashboardLayout actions={<PageAction label="Add Profile" onClick={() => onOpenSellerModal()} />}>
+      <div>
+        <ListCard
+          title="Profiles"
+          aside={`${sellers.length} ${sellers.length === 1 ? "profile" : "profiles"}`}
+        >
+          <Table>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead>Business Name</TableHead>
+                <TableHead>GSTIN</TableHead>
+                <TableHead>Phone</TableHead>
+                <TableHead>Email</TableHead>
+                <TableHead>Currency</TableHead>
+                <TableHead>Default</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {sellers.length > 0 ? (
+                sellers.map((seller) => (
+                  <TableRow key={seller._id}>
+                    <TableCell className="min-w-[160px] font-semibold">
+                      {seller.businessName}
+                    </TableCell>
+                    <TableCell>{seller.gstin || "-"}</TableCell>
+                    <TableCell>{seller.phone || "-"}</TableCell>
+                    <TableCell>{seller.email || "-"}</TableCell>
+                    <TableCell>
+                      <CurrencySelect
+                        label={`Currency of ${seller.businessName}`}
+                        value={toCurrency(seller.currency)}
+                        onChange={(currency) => handleCurrency(seller, currency)}
+                        className="w-[168px]"
+                      />
+                    </TableCell>
+                    <TableCell>
+                      {seller.isDefault ? (
+                        <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-info-bg px-2.5 text-xs font-medium text-info">
+                          <Check className="h-3.5 w-3.5" />
+                          Default
+                        </span>
+                      ) : (
+                        <Popover>
+                          <PopoverTrigger asChild>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                            >
+                              Set Default
+                            </Button>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-60">
+                            <div className="grid gap-4">
+                              <div className="space-y-2">
+                                <h4 className="font-medium leading-none">Confirm Action</h4>
+                                <p className="text-sm text-muted-foreground">
+                                  Set {seller.businessName} as your default profile?
+                                </p>
                               </div>
-                            </PopoverContent>
-                          </Popover>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex gap-2">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => onOpenSellerModal(seller)}
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleDelete(seller._id!)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : (
-                  <TableRow>
-                    <TableCell colSpan={6} className="text-center text-muted-foreground">
-                      No profiles found. Create your first profile.
+                              <div className="flex justify-end gap-2">
+                                <Button
+                                  size="sm"
+                                  onClick={() => handleSetDefault(seller)}
+                                >
+                                  Confirm
+                                </Button>
+                              </div>
+                            </div>
+                          </PopoverContent>
+                        </Popover>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex justify-end gap-0.5">
+                        <IconAction icon={Edit} label="Edit seller" onClick={() => onOpenSellerModal(seller)} />
+                        <IconAction
+                          icon={Trash2}
+                          label="Delete seller"
+                          danger
+                          onClick={() => setIdToDelete(seller._id!)}
+                        />
+                      </div>
                     </TableCell>
                   </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+                ))
+              ) : (
+                <EmptyRow colSpan={7} title="No profiles found">
+                  Create your first profile.
+                </EmptyRow>
+              )}
+            </TableBody>
+          </Table>
+        </ListCard>
 
         <SellerDialog onSuccess={fetchSellers} />
+
+        <ConfirmDialog
+          open={idToDelete !== null}
+          onClose={() => setIdToDelete(null)}
+          onConfirm={confirmDelete}
+          title="Delete Seller"
+          description="Are you sure you want to delete this seller? This action cannot be undone."
+        />
       </div>
     </DashboardLayout>
   );

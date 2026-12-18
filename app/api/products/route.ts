@@ -3,6 +3,10 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import Product from "@/models/Product";
+import { findList } from "@/lib/list-query";
+import { toCurrency } from "@/lib/currency";
+import { cleanDuration, productIncludes } from "@/lib/service-period";
+import { isProductNameTaken } from "@/lib/sync-products";
 
 export async function GET(request: NextRequest) {
   try {
@@ -14,17 +18,9 @@ export async function GET(request: NextRequest) {
 
     await connectDB();
 
-    const { searchParams } = new URL(request.url);
-    const search = searchParams.get("search");
-
-    const query: { userId: string; name?: { $regex: string; $options: string } } = { userId: session.user.id };
-
-    if (search) {
-      query.name = { $regex: search, $options: "i" };
-    }
-
-    const products = await Product.find(query).sort({
-      createdAt: -1,
+    const products = await findList(Product, session.user.id, new URL(request.url).searchParams, {
+      search: ["name"],
+      filters: ["type", "category"],
     });
 
     return NextResponse.json(products, { status: 200 });
@@ -47,9 +43,9 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { name, price, gst, hsnCode, category } = body;
+    const { name, price, currency, gst, hsnCode, category, includes, type, description, unit, duration } = body;
 
-    if (!name || price === undefined || gst === undefined) {
+    if (!name?.trim() || price === undefined || gst === undefined) {
       return NextResponse.json(
         { error: "Name, price, and GST are required" },
         { status: 400 }
@@ -58,13 +54,26 @@ export async function POST(request: NextRequest) {
 
     await connectDB();
 
+    if (await isProductNameTaken(session.user.id, name)) {
+      return NextResponse.json(
+        { error: `You already have a product called "${name.trim()}"` },
+        { status: 409 }
+      );
+    }
+
     const product = await Product.create({
       userId: session.user.id,
       name,
       price: Number(price),
+      currency: toCurrency(currency),
       gst: Number(gst),
       hsnCode,
       category,
+      type,
+      description,
+      unit,
+      duration: cleanDuration(duration),
+      includes: productIncludes(includes),
     });
 
     return NextResponse.json(product, { status: 201 });

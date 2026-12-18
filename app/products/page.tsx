@@ -1,8 +1,16 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { DashboardLayout } from "@/components/layout/dashboard-layout";
-import { Button } from "@/components/ui/button";
+import {
+  EmptyRow,
+  ListCard,
+  ListSkeleton,
+  PageAction,
+  Pagination,
+} from "@/components/layout/list-page";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { IconAction } from "@/components/ui/icon-action";
 import { ProductDialog } from "@/components/products/product-dialog";
 import { useModalStore } from "@/store/useModalStore";
 import {
@@ -13,38 +21,27 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatCurrency } from "@/lib/utils";
+import { formatPrice } from "@/lib/utils";
+import { usePagedList } from "@/hooks/use-paged-list";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Edit, Trash2 } from "lucide-react";
+import { Edit, Trash2 } from "lucide-react";
+import { cleanIncludes, formatDuration, parseDuration } from "@/lib/service-period";
 import type { Product } from "@/types";
 
 export default function ProductsPage() {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-  const { onOpenProductModal } = useModalStore();
+  const list = usePagedList<Product>("/api/products");
+  const { items: products, total } = list;
+  const { onOpenProductModal, editingProduct } = useModalStore();
+  const [idToDelete, setIdToDelete] = useState<string | null>(null);
   const { toast } = useToast();
 
-  useEffect(() => {
-    fetchProducts();
-  }, []);
+  // A new product is first in the list, an edited one stays where it is
+  const handleSaved = () => (editingProduct ? list.refresh() : list.setPage(1));
 
-  const fetchProducts = async () => {
-    try {
-      const response = await fetch("/api/products");
-      if (response.ok) {
-        const data = await response.json();
-        setProducts(data);
-      }
-    } catch (error) {
-      console.error("Error fetching products:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this product?")) return;
+  const confirmDelete = async () => {
+    const id = idToDelete;
+    setIdToDelete(null);
+    if (!id) return;
 
     try {
       const response = await fetch(`/api/products/${id}`, {
@@ -56,7 +53,7 @@ export default function ProductsPage() {
           title: "Success",
           description: "Product deleted successfully",
         });
-        fetchProducts();
+        list.refresh();
       } else {
         throw new Error("Failed to delete product");
       }
@@ -69,89 +66,106 @@ export default function ProductsPage() {
     }
   };
 
-  if (loading) {
+  if (list.firstLoad) {
     return (
       <DashboardLayout>
-        <div className="flex items-center justify-center h-64">
-          <p>Loading...</p>
-        </div>
+        <ListSkeleton />
       </DashboardLayout>
     );
   }
 
   return (
-    <DashboardLayout>
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-muted-foreground">Manage your product catalog</p>
-          </div>
-          <Button onClick={() => onOpenProductModal()}>
-            <Plus className="mr-2 h-4 w-4" />
-            Add Product
-          </Button>
-        </div>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Product List</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Price</TableHead>
-                  <TableHead>GST %</TableHead>
-                  <TableHead>HSN Code</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead>Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {products.length > 0 ? (
-                  products.map((product) => (
-                    <TableRow key={product._id}>
-                      <TableCell className="font-medium">
-                        {product.name}
-                      </TableCell>
-                      <TableCell>{formatCurrency(product.price)}</TableCell>
-                      <TableCell>{product.gst}%</TableCell>
-                      <TableCell>{product.hsnCode || "-"}</TableCell>
-                      <TableCell>{product.category || "-"}</TableCell>
-                      <TableCell>
-                        <div className="flex gap-2">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => onOpenProductModal(product)}
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleDelete(product._id!)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : (
-                  <TableRow>
-                    <TableCell colSpan={6} className="text-center text-muted-foreground">
-                      No products found
+    <DashboardLayout actions={<PageAction label="Add Product" onClick={() => onOpenProductModal()} />}>
+      <div>
+        <ListCard
+          title="Product List"
+          aside={`${total} ${total === 1 ? "product or service" : "products and services"}`}
+        >
+          <Table>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead>Name</TableHead>
+                <TableHead>Type</TableHead>
+                <TableHead className="text-right">Price</TableHead>
+                <TableHead className="text-right">GST %</TableHead>
+                <TableHead>HSN/SAC</TableHead>
+                <TableHead>Category</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {products.length > 0 ? (
+                products.map((product) => (
+                  <TableRow key={product._id}>
+                    <TableCell className="min-w-[160px] font-semibold">
+                      {product.name}
+                      {product.description && (
+                        <p className="text-xs font-normal text-muted-foreground">
+                          {product.description}
+                        </p>
+                      )}
+                      {product.includes && product.includes.length > 0 && (
+                        <p className="text-xs font-normal text-muted-foreground">
+                          Includes{" "}
+                          {cleanIncludes(product.includes)
+                            .map(({ name, duration }) =>
+                              duration && !parseDuration(name)
+                                ? `${name} (${formatDuration(duration)})`
+                                : name
+                            )
+                            .join(", ")}
+                        </p>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {product.type === "service" ? "Service" : "Product"}
+                      {product.duration && (
+                        <p className="whitespace-nowrap text-xs text-muted-foreground">
+                          {formatDuration(product.duration)}
+                        </p>
+                      )}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-right tabular-nums">
+                      {formatPrice(product.price, product.currency)}
+                      {product.unit && (
+                        <span className="text-muted-foreground"> / {product.unit}</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">{product.gst}%</TableCell>
+                    <TableCell>{product.hsnCode || "-"}</TableCell>
+                    <TableCell>{product.category || "-"}</TableCell>
+                    <TableCell>
+                      <div className="flex justify-end gap-0.5">
+                        <IconAction icon={Edit} label="Edit product" onClick={() => onOpenProductModal(product)} />
+                        <IconAction
+                          icon={Trash2}
+                          label="Delete product"
+                          danger
+                          onClick={() => setIdToDelete(product._id!)}
+                        />
+                      </div>
                     </TableCell>
                   </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+                ))
+              ) : (
+                <EmptyRow colSpan={7} title="No products found">
+                  Add a product or service once, then pick it on any invoice.
+                </EmptyRow>
+              )}
+            </TableBody>
+          </Table>
+          <Pagination {...list} label="Product pages" />
+        </ListCard>
 
-        <ProductDialog onSuccess={fetchProducts} />
+        <ProductDialog onSuccess={handleSaved} />
+
+        <ConfirmDialog
+          open={idToDelete !== null}
+          onClose={() => setIdToDelete(null)}
+          onConfirm={confirmDelete}
+          title="Delete Product"
+          description="Are you sure you want to delete this product? This action cannot be undone."
+        />
       </div>
     </DashboardLayout>
   );

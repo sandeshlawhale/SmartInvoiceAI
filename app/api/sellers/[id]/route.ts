@@ -3,6 +3,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import Seller from "@/models/Seller";
+import { toCurrency } from "@/lib/currency";
+import SellerDesign from "@/models/SellerDesign";
 
 export async function GET(
   request: NextRequest,
@@ -61,11 +63,15 @@ export async function PUT(
       phone,
       email,
       logo,
+      pan,
+      accountHolder,
+      upiId,
       bankName,
       accountNumber,
       ifscCode,
       isDefault,
       customField,
+      currency,
     } = body;
 
     await connectDB();
@@ -90,11 +96,15 @@ export async function PUT(
         phone: formatPhoneNumber(phone),
         email,
         logo,
+        pan,
+        accountHolder,
+        upiId,
         bankName,
         accountNumber,
         ifscCode,
         isDefault,
         customField,
+        ...(currency !== undefined && { currency: toCurrency(currency) }),
       },
       { new: true, runValidators: true }
     );
@@ -135,6 +145,8 @@ export async function DELETE(
     if (!seller) {
       return NextResponse.json({ error: "Seller not found" }, { status: 404 });
     }
+
+    await SellerDesign.deleteOne({ userId: session.user.id, sellerId: params.id });
 
     return NextResponse.json(
       { message: "Seller deleted successfully" },

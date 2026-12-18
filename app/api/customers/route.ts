@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import Customer from "@/models/Customer";
+import { findList } from "@/lib/list-query";
 
 export const dynamic = "force-dynamic";
 
@@ -18,20 +19,9 @@ export async function GET(request: NextRequest) {
 
     await connectDB();
 
-    const { searchParams } = new URL(request.url);
-    const search = searchParams.get("search");
-
-    const query: { userId: string; $or?: Record<string, { $regex: string; $options: string }>[] } = { userId: session.user.id };
-    if (search) {
-      query.$or = [
-        { name: { $regex: search, $options: "i" } },
-        { email: { $regex: search, $options: "i" } },
-        { phone: { $regex: search, $options: "i" } },
-      ];
-    }
-
-    const customers = await Customer.find(query).sort({
-      createdAt: -1,
+    const customers = await findList(Customer, session.user.id, new URL(request.url).searchParams, {
+      search: ["name", "email", "phone"],
+      filters: ["state", "city"],
     });
 
     return NextResponse.json(customers, { status: 200 });
@@ -54,7 +44,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { name, email, phone, address, city, state, pincode, gstin } = body;
+    const { name, email, phone, address, city, state, pincode, gstin, shippingAddress } = body;
 
     if (!name) {
       return NextResponse.json(
@@ -75,6 +65,7 @@ export async function POST(request: NextRequest) {
       state,
       pincode,
       gstin,
+      shippingAddress,
     });
 
     return NextResponse.json(customer, { status: 201 });

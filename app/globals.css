@@ -5,56 +5,157 @@
 @layer base {
   :root {
     --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+    --canvas: 210 40% 98%;
+    --desk: 214 32% 93%;
+    --foreground: 222 47% 11%;
     --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
+    --card-foreground: 222 47% 11%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
+    --popover-foreground: 222 47% 11%;
     --primary: 221.2 83.2% 53.3%;
-    --primary-foreground: 210 40% 98%;
+    --primary-hover: 224 76% 48%;
+    --primary-foreground: 0 0% 100%;
+    --link: 224 76% 48%;
     --secondary: 210 40% 96.1%;
     --secondary-foreground: 222.2 47.4% 11.2%;
     --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
+    --muted-foreground: 215 19% 40%;
     --accent: 210 40% 96.1%;
     --accent-foreground: 222.2 47.4% 11.2%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 72% 46%;
+    --destructive-foreground: 0 0% 100%;
     --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
+    --input: 213 27% 80%;
     --ring: 221.2 83.2% 53.3%;
+    --ok: 142 72% 25%;
+    --ok-bg: 141 70% 94%;
+    --info: 224 76% 44%;
+    --info-bg: 214 95% 95%;
+    --bad: 0 74% 40%;
+    --bad-bg: 0 86% 96%;
+    --neu: 215 25% 32%;
+    --neu-bg: 210 40% 95%;
+    --paper: 0 0% 100%;
     --radius: 0.5rem;
   }
 
   .dark {
     --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
+    --canvas: 222.2 84% 4.9%;
+    --desk: 222 47% 6%;
+    --foreground: 210 40% 96%;
+    --card: 222 50% 8.5%;
+    --card-foreground: 210 40% 96%;
+    --popover: 222 50% 8.5%;
+    --popover-foreground: 210 40% 96%;
     --primary: 217.2 91.2% 59.8%;
-    --primary-foreground: 222.2 47.4% 11.2%;
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
+    --primary-hover: 217 91% 66%;
+    --primary-foreground: 222.2 47.4% 8%;
+    --link: 213 94% 70%;
+    --secondary: 217.2 32.6% 15%;
+    --secondary-foreground: 210 40% 96%;
+    --muted: 217.2 32.6% 15%;
+    --muted-foreground: 215 20.2% 68%;
+    --accent: 217.2 32.6% 15%;
+    --accent-foreground: 210 40% 96%;
+    --destructive: 0 84% 66%;
+    --destructive-foreground: 222.2 47.4% 8%;
     --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 224.3 76.3% 48%;
+    --input: 217 28% 28%;
+    --ring: 217.2 91.2% 59.8%;
+    --ok: 142 69% 65%;
+    --ok-bg: 144 50% 12%;
+    --info: 213 94% 75%;
+    --info-bg: 220 60% 17%;
+    --bad: 0 91% 76%;
+    --bad-bg: 0 45% 16%;
+    --neu: 213 27% 80%;
+    --neu-bg: 217 28% 17%;
+    --paper: 220 20% 93%;
+    color-scheme: dark;
   }
-}
 
-@layer base {
   * {
     @apply border-border;
   }
+  html {
+    scroll-padding-top: 5rem;
+  }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-canvas text-foreground antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  /* Keyboard focus for links and custom buttons; form controls draw their own ring */
+  a:focus-visible,
+  summary:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
   }
 }
 
+/* Landing page details, drawn from paper invoices and account books */
+@layer components {
+  /* Ruled lines and a margin, like a page of an account book; fades out at the edges */
+  .ledger-ruling {
+    background-image:
+      linear-gradient(to right, transparent 63px, hsl(350 80% 55% / 0.16) 63px, hsl(350 80% 55% / 0.16) 64px, transparent 64px, transparent 67px, hsl(350 80% 55% / 0.16) 67px, hsl(350 80% 55% / 0.16) 68px, transparent 68px),
+      repeating-linear-gradient(to bottom, transparent 0 35px, hsl(var(--foreground) / 0.055) 35px 36px);
+    mask-image: radial-gradient(120% 90% at 30% 0%, #000 35%, transparent 80%);
+  }
+  .paper-shadow {
+    box-shadow:
+      0 1px 0 hsl(220 20% 80% / 0.6),
+      0 2px 4px -1px rgb(15 23 42 / 0.08),
+      0 24px 48px -16px rgb(15 23 42 / 0.22);
+  }
+  .dark .paper-shadow {
+    box-shadow:
+      0 2px 4px -1px rgb(0 0 0 / 0.5),
+      0 30px 60px -20px rgb(0 0 0 / 0.7),
+      0 0 80px -10px hsl(217 91% 60% / 0.18);
+  }
+  /* Ink grain for rubber stamps */
+  .stamp-ink {
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.6'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+    mask-size: 160px 160px;
+  }
+  /* The line where a counterfoil is torn off */
+  .perforation {
+    background-image: radial-gradient(circle, hsl(var(--border)) 2px, transparent 2.5px);
+    background-size: 12px 6px;
+    background-repeat: repeat-x;
+    background-position: center;
+  }
+}
+
+@keyframes caret-blink {
+  0%, 45% { opacity: 1; }
+  50%, 95% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@keyframes stamp-in {
+  0% { opacity: 0; transform: rotate(var(--stamp-tilt, -8deg)) scale(1.6); }
+  60% { opacity: 1; transform: rotate(var(--stamp-tilt, -8deg)) scale(0.94); }
+  100% { opacity: 1; transform: rotate(var(--stamp-tilt, -8deg)) scale(1); }
+}
+@keyframes write-in {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes draw-line {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

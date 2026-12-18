@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
+import { defineModel } from "@/lib/define-model";
 
 export interface ICustomer extends Document {
   userId: mongoose.Types.ObjectId;
@@ -10,6 +11,7 @@ export interface ICustomer extends Document {
   state?: string;
   pincode?: string;
   gstin?: string;
+  shippingAddress?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -56,6 +58,10 @@ const CustomerSchema: Schema = new Schema(
       trim: true,
       uppercase: true,
     },
+    shippingAddress: {
+      type: String,
+      trim: true,
+    },
   },
   {
     timestamps: true,
@@ -63,9 +69,10 @@ const CustomerSchema: Schema = new Schema(
 );
 
 CustomerSchema.index({ userId: 1, name: 1 });
+// For the customer list, newest first
+CustomerSchema.index({ userId: 1, createdAt: -1, _id: -1 });
 
-const Customer: Model<ICustomer> =
-  mongoose.models.Customer || mongoose.model<ICustomer>("Customer", CustomerSchema);
+const Customer = defineModel<Model<ICustomer>>("Customer", CustomerSchema);
 
 export default Customer;
 

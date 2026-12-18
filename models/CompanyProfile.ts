@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
+import { defineModel } from "@/lib/define-model";
 
 export interface ICompanyProfile extends Document {
   userId: mongoose.Types.ObjectId;
@@ -85,9 +86,7 @@ const CompanyProfileSchema: Schema = new Schema(
 
 CompanyProfileSchema.index({ userId: 1 });
 
-const CompanyProfile: Model<ICompanyProfile> =
-  mongoose.models.CompanyProfile ||
-  mongoose.model<ICompanyProfile>("CompanyProfile", CompanyProfileSchema);
+const CompanyProfile = defineModel<Model<ICompanyProfile>>("CompanyProfile", CompanyProfileSchema);
 
 export default CompanyProfile;
 

@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import Seller from "@/models/Seller";
+import { toCurrency } from "@/lib/currency";
 
 export async function GET(request: NextRequest) {
   try {
@@ -61,11 +62,15 @@ export async function POST(request: NextRequest) {
       phone,
       email,
       logo,
+      pan,
+      accountHolder,
+      upiId,
       bankName,
       accountNumber,
       ifscCode,
       isDefault,
       customField,
+      currency,
     } = body;
 
     if (!businessName) {
@@ -94,11 +99,15 @@ export async function POST(request: NextRequest) {
       phone: formatPhoneNumber(phone),
       email,
       logo,
+      pan,
+      accountHolder,
+      upiId,
       bankName,
       accountNumber,
       ifscCode,
       isDefault: isDefault || false,
       customField,
+      currency: toCurrency(currency),
     });
 
     return NextResponse.json(seller, { status: 201 });

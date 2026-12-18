@@ -3,6 +3,9 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import Product from "@/models/Product";
+import { toCurrency } from "@/lib/currency";
+import { cleanDuration, productIncludes } from "@/lib/service-period";
+import { isProductNameTaken } from "@/lib/sync-products";
 
 export async function GET(
   request: NextRequest,
@@ -49,13 +52,34 @@ export async function PUT(
     }
 
     const body = await request.json();
-    const { name, price, gst, hsnCode, category } = body;
+    const { name, price, currency, gst, hsnCode, category, includes, type, description, unit, duration } = body;
+
+    // Only update the fields that were sent
+    const updates: Record<string, unknown> = {};
+    if (name !== undefined) updates.name = name;
+    if (price !== undefined) updates.price = Number(price);
+    if (currency !== undefined) updates.currency = toCurrency(currency);
+    if (gst !== undefined) updates.gst = Number(gst);
+    if (hsnCode !== undefined) updates.hsnCode = hsnCode;
+    if (category !== undefined) updates.category = category;
+    if (type !== undefined) updates.type = type;
+    if (description !== undefined) updates.description = description;
+    if (unit !== undefined) updates.unit = unit;
+    if (duration !== undefined) updates.duration = cleanDuration(duration) || null;
+    if (includes !== undefined) updates.includes = productIncludes(includes);
 
     await connectDB();
 
+    if (name !== undefined && (await isProductNameTaken(session.user.id, name, params.id))) {
+      return NextResponse.json(
+        { error: `You already have a product called "${name.trim()}"` },
+        { status: 409 }
+      );
+    }
+
     const product = await Product.findOneAndUpdate(
       { _id: params.id, userId: session.user.id },
-      { name, price: Number(price), gst: Number(gst), hsnCode, category },
+      updates,
       { new: true, runValidators: true }
     );
 

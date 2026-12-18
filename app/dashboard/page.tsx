@@ -1,20 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { DashboardLayout } from "@/components/layout/dashboard-layout";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyRow, ListCard, PageAction } from "@/components/layout/list-page";
+import { ConvertedNote, SalesChart, StatGrid, StatsSkeleton, SummaryCard } from "@/components/dashboard/stats";
+import { CreateInvoiceButton } from "@/components/invoice/create-invoice-button";
+import { StatusBadge } from "@/components/invoice/status-badge";
+import type { Currency } from "@/lib/currency";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
-} from "recharts";
-import { FileText, DollarSign, TrendingUp, Receipt } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { Download, FileText, Banknote, TrendingUp, Receipt } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -23,13 +19,18 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Skeleton } from "@/components/ui/skeleton";
 
 interface DashboardStats {
+  /** The default profile's currency; all sums are in it */
+  currency: Currency;
+  /** Invoices in the other currency, converted for the sums */
+  convertedInvoices: number;
   totalInvoices: number;
   totalSales: number;
   monthlySales: number;
   gstSummary: {
+    /** Financial year, e.g. "26-27" */
+    year: string;
     totalGst: number;
     totalSales: number;
   };
@@ -42,6 +43,7 @@ interface DashboardStats {
     invoiceNumber: string;
     customerName: string;
     grandTotal: number;
+    currency?: Currency;
     status: string;
     invoiceDate: string;
   }>;
@@ -50,6 +52,9 @@ interface DashboardStats {
 export default function DashboardPage() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const { toast } = useToast();
 
   useEffect(() => {
     fetchStats();
@@ -69,191 +74,122 @@ export default function DashboardPage() {
     }
   };
 
+  const handleExport = async () => {
+    if (!contentRef.current) return;
+    setExporting(true);
+    try {
+      // Loaded on demand: the PDF libraries are large
+      const { exportDashboardPdf } = await import("@/lib/dashboard-pdf");
+      await exportDashboardPdf(contentRef.current);
+    } catch (error) {
+      console.error("Error exporting the dashboard:", error);
+      toast({
+        title: "PDF not created",
+        description: "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setExporting(false);
+    }
+  };
+
   if (loading) {
     return (
-      <DashboardLayout>
-        <div className="space-y-6">
-          <div className="space-y-2">
-            <Skeleton className="h-4 w-64" />
-          </div>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            {[...Array(4)].map((_, i) => (
-              <Card key={i}>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <Skeleton className="h-4 w-24" />
-                  <Skeleton className="h-4 w-4" />
-                </CardHeader>
-                <CardContent>
-                  <Skeleton className="h-8 w-16" />
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-          <Card>
-            <CardHeader>
-              <Skeleton className="h-6 w-48" />
-            </CardHeader>
-            <CardContent>
-              <Skeleton className="h-[300px] w-full" />
-            </CardContent>
-          </Card>
-        </div>
+      <DashboardLayout actions={<CreateInvoiceButton />}>
+        <StatsSkeleton />
       </DashboardLayout>
     );
   }
 
+  const gst = stats?.gstSummary;
+  // GST on the value before GST, as rates are stated
+  const beforeGst = (gst?.totalSales || 0) - (gst?.totalGst || 0);
+  const averageRate = beforeGst > 0 ? ((gst?.totalGst || 0) / beforeGst) * 100 : 0;
+  const money = (value: number) => formatCurrency(value, stats?.currency);
+
   return (
-    <DashboardLayout>
-      <div className="space-y-6">
-        <div>
-          <p className="text-muted-foreground">Overview of your invoice management</p>
+    <DashboardLayout
+      actions={
+        <>
+          <PageAction
+            label="Export PDF"
+            icon={Download}
+            variant="outline"
+            onClick={handleExport}
+            disabled={exporting || !stats}
+          />
+          <CreateInvoiceButton />
+        </>
+      }
+    >
+      <div ref={contentRef} className="space-y-5">
+        <StatGrid
+          stats={[
+            { label: "Total Invoices", value: stats?.totalInvoices || 0, icon: FileText },
+            { label: "Total Received", value: money(stats?.totalSales || 0), icon: Banknote },
+            { label: "Monthly Sales", value: money(stats?.monthlySales || 0), icon: TrendingUp },
+            { label: "GST This Year", value: money(gst?.totalGst || 0), icon: Receipt },
+          ]}
+        />
+        <ConvertedNote count={stats?.convertedInvoices} currency={stats?.currency} />
+
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]">
+          <SalesChart title="Monthly Sales Trend" data={stats?.monthlyChartData || []} currency={stats?.currency} />
+          <SummaryCard
+            title={`GST Summary (${gst?.year || "This Year"})`}
+            rows={[
+              ["Total Sales", money(gst?.totalSales || 0)],
+              ["Total GST Collected", money(gst?.totalGst || 0)],
+              ["Average GST Rate", `${Number(averageRate.toFixed(2))}%`],
+            ]}
+          />
         </div>
 
-        {/* Stats Cards */}
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Invoices</CardTitle>
-              <FileText className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stats?.totalInvoices || 0}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Sales</CardTitle>
-              <DollarSign className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">
-                {formatCurrency(stats?.totalSales || 0)}
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Monthly Sales</CardTitle>
-              <TrendingUp className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">
-                {formatCurrency(stats?.monthlySales || 0)}
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total GST</CardTitle>
-              <Receipt className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">
-                {formatCurrency(stats?.gstSummary?.totalGst || 0)}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Monthly Chart */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-xl font-medium">Monthly Sales Trend</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={300}>
-              <LineChart data={stats?.monthlyChartData || []}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="month" />
-                <YAxis />
-                <Tooltip formatter={(value) => formatCurrency(Number(value))} />
-                <Legend />
-                <Line
-                  type="monotone"
-                  dataKey="total"
-                  stroke="hsl(var(--primary))"
-                  strokeWidth={2}
-                  name="Sales"
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-
-        {/* GST Summary */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-xl font-medium">GST Summary (This Year)</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Total Sales:</span>
-                <span className="font-medium">
-                  {formatCurrency(stats?.gstSummary?.totalSales || 0)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Total GST Collected:</span>
-                <span className="font-medium">
-                  {formatCurrency(stats?.gstSummary?.totalGst || 0)}
-                </span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Last 5 Invoices */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-xl font-medium">Recent Invoices</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Invoice #</TableHead>
-                  <TableHead>Customer</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Amount</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {stats?.lastInvoices && stats.lastInvoices.length > 0 ? (
-                  stats.lastInvoices.map((invoice) => (
-                    <TableRow key={invoice._id}>
-                      <TableCell className="font-medium">
-                        {invoice.invoiceNumber}
-                      </TableCell>
-                      <TableCell>{invoice.customerName}</TableCell>
-                      <TableCell>{formatDate(invoice.invoiceDate)}</TableCell>
-                      <TableCell>{formatCurrency(invoice.grandTotal)}</TableCell>
-                      <TableCell>
-                        <span
-                          className={`rounded-full px-2 py-1 text-xs ${invoice.status === "paid"
-                            ? "bg-green-100 text-green-800"
-                            : invoice.status === "sent"
-                              ? "bg-blue-100 text-blue-800"
-                              : "bg-gray-100 text-gray-800"
-                            }`}
-                        >
-                          {invoice.status}
-                        </span>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : (
-                  <TableRow>
-                    <TableCell colSpan={5} className="text-center text-muted-foreground">
-                      No invoices yet
+        <ListCard
+          title="Recent Invoices"
+          aside={
+            <Link href="/invoice" className="font-medium text-link hover:underline">
+              View all
+            </Link>
+          }
+        >
+          <Table>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead>Invoice #</TableHead>
+                <TableHead>Customer</TableHead>
+                <TableHead>Date</TableHead>
+                <TableHead className="text-right">Amount</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {stats?.lastInvoices && stats.lastInvoices.length > 0 ? (
+                stats.lastInvoices.map((invoice) => (
+                  <TableRow key={invoice._id}>
+                    <TableCell className="whitespace-nowrap font-semibold">
+                      {invoice.invoiceNumber}
+                    </TableCell>
+                    <TableCell className="min-w-[160px]">{invoice.customerName}</TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground">
+                      {formatDate(invoice.invoiceDate)}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-right font-medium tabular-nums">
+                      {formatCurrency(invoice.grandTotal, invoice.currency)}
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge status={invoice.status} />
                     </TableCell>
                   </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+                ))
+              ) : (
+                <EmptyRow colSpan={5} title="No invoices yet">
+                  Create your first invoice and it will show up here.
+                </EmptyRow>
+              )}
+            </TableBody>
+          </Table>
+        </ListCard>
       </div>
     </DashboardLayout>
   );
