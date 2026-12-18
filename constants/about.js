@@ -57,8 +57,11 @@ I’d be happy to connect.
     roadmap: [
         { name: "Custom branding: logo, signature and colours", shipped: true },
         { name: "Several business profiles, each with its own GSTIN", shipped: true },
+        { name: "Plans with monthly limits, and Pro passes paid with Razorpay", shipped: true },
+        { name: "Invoice emails sent under your business name", shipped: true },
+        { name: "Forgot password: reset it from a link by email", shipped: true },
         { name: "Invoice Reader: an invoice from a photo of a bill", shipped: false },
-        { name: "Pro plan", shipped: false },
+        { name: "PDF invoices in the Invoice Reader", shipped: false },
         { name: "Team collaboration", shipped: false },
         { name: "Mobile app", shipped: false },
     ],
